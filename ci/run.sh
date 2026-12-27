@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Build, boot a production Fabric server with the jar, then boot again without it.
+set -uo pipefail
+mkdir -p logs
+fetch() { curl -fsSL --retry 3 "$@"; }
+LOADER=$(fetch https://meta.fabricmc.net/v2/versions/loader | jq -r '[.[]|select(.stable)][0].version')
+INSTALLER=$(fetch https://meta.fabricmc.net/v2/versions/installer | jq -r '[.[]|select(.stable)][0].version')
+FAPI=$(fetch https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -o '<version>[^<]*+1\.21\.11</version>' | tail -1 | sed 's/<[^>]*>//g')
+echo "loader=$LOADER api=$FAPI" | tee logs/versions.txt
+gradle build --no-daemon -Ploader_version="$LOADER" -Pfabric_version="$FAPI" > logs/build.log 2>&1 || { echo BUILD FAILED; exit 1; }
+mkdir -p server/mods dist
+JAR=build/libs/amberreach-1.0.0.jar
+cp $JAR dist/ && cp $JAR server/mods/
+fetch -o server/mods/fabric-api.jar "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$FAPI/fabric-api-$FAPI.jar"
+fetch -o server/launch.jar "https://meta.fabricmc.net/v2/versions/loader/1.21.11/$LOADER/$INSTALLER/server/jar"
+cd server
+echo eula=true > eula.txt
+printf 'online-mode=false\nmax-tick-time=-1\n' > server.properties
+timeout 600 java -Xmx3G -Damberreach.test=true -jar launch.jar nogui > ../logs/with-mod.log 2>&1
+rm mods/amberreach-1.0.0.jar
+(sleep 120; echo stop) | timeout 400 java -Xmx3G -jar launch.jar nogui > ../logs/without-mod.log 2>&1
+cd ..
+fail=0
+grep -q 'SELFTEST DONE' logs/with-mod.log || fail=1
+grep -q 'SELFTEST FAIL' logs/with-mod.log && fail=1
+grep -qE '/ERROR\]|Command failed|Exception' logs/with-mod.log && fail=1
+grep -q 'Done (' logs/without-mod.log || fail=1
+echo "result=$fail" | tee logs/result.txt
+exit $fail

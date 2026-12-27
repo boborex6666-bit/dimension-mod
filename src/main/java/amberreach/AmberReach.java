@@ -1,0 +1,244 @@
+package amberreach;
+
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class AmberReach implements ModInitializer {
+    static final Logger LOG = LoggerFactory.getLogger("amberreach");
+    static final String DIM = "amberreach:reach";
+
+    private final ArrayDeque<ChunkPos> queue = new ArrayDeque<>();
+    private final Map<UUID, Integer> travelling = new HashMap<>();
+    private final Set<UUID> inside = new HashSet<>();
+    private int ticks;
+    private int testTicks = -1;
+
+    static boolean isReach(net.minecraft.world.level.Level level) {
+        return level.dimension().toString().contains(DIM);
+    }
+
+    static ServerLevel reach(MinecraftServer server) {
+        for (ServerLevel l : server.getAllLevels()) if (isReach(l)) return l;
+        return null;
+    }
+
+    static boolean run(MinecraftServer server, String command) {
+        try {
+            server.getCommands().getDispatcher().execute(command,
+                    server.createCommandSourceStack().withSuppressedOutput());
+            return true;
+        } catch (CommandSyntaxException e) {
+            LOG.warn("Command failed: {} -> {}", command, e.getMessage());
+            return false;
+        }
+    }
+
+    private static void as(ServerPlayer p, String command) {
+        run(((ServerLevel) p.level()).getServer(), "execute as " + p.getScoreboardName() + " at @s run " + command);
+    }
+
+    @Override
+    public void onInitialize() {
+        ServerChunkEvents.CHUNK_GENERATE.register((level, chunk) -> {
+            if (isReach(level)) queue.add(chunk.getPos());
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> drain(server, Integer.MAX_VALUE));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            queue.clear(); travelling.clear(); inside.clear();
+        });
+        ServerTickEvents.END_SERVER_TICK.register(this::tick);
+
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            var data = player.getItemInHand(hand).get(DataComponents.CUSTOM_DATA);
+            if (data == null || !data.toString().contains("ring_key")) return InteractionResult.PASS;
+            if (player instanceof ServerPlayer p) begin(p);
+            return InteractionResult.SUCCESS;
+        });
+        // No respawn points inside, so death always sends you home
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            var block = world.getBlockState(hit.getBlockPos()).getBlock();
+            if (isReach(world) && (block instanceof BedBlock || block instanceof RespawnAnchorBlock))
+                return InteractionResult.FAIL;
+            return InteractionResult.PASS;
+        });
+        CommandRegistrationCallback.EVENT.register((dispatcher, access, env) ->
+                dispatcher.register(Commands.literal("ringhome").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    if (isReach(p.level())) goHome(p);
+                    return 1;
+                })));
+    }
+
+    private void begin(ServerPlayer p) {
+        if (travelling.containsKey(p.getUUID())) return;
+        travelling.put(p.getUUID(), 60);
+        MinecraftServer server = ((ServerLevel) p.level()).getServer();
+        if (!isReach(p.level())) {
+            run(server, "execute in " + DIM + " run forceload add -96 -160 95 63");
+        }
+        as(p, "title @s times 10 40 20");
+        as(p, "title @s title {text:\"The ring turns...\",color:\"gold\"}");
+        as(p, "playsound minecraft:block.portal.trigger master @s ~ ~ ~ 0.7 1.2");
+    }
+
+    private void tick(MinecraftServer server) {
+        ticks++;
+        drain(server, 6);
+        for (var it = travelling.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null || !p.isAlive()) { it.remove(); continue; }
+            int left = e.getValue() - 1;
+            e.setValue(left);
+            if (left % 4 == 0) as(p, "particle minecraft:end_rod ~ ~1 ~ 0.8 1 0.8 0.1 25");
+            if (left > 0) continue;
+            it.remove();
+            if (isReach(p.level())) goHome(p); else enter(server, p);
+        }
+        if (ticks % 20 == 0) {
+            Set<UUID> now = new HashSet<>();
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (!isReach(p.level())) continue;
+                now.add(p.getUUID());
+                as(p, "effect give @s minecraft:night_vision 15 0 true");
+                if (!inside.contains(p.getUUID())) welcome(p);
+            }
+            inside.clear();
+            inside.addAll(now);
+        }
+        if (Boolean.getBoolean("amberreach.test")) selfTest(server);
+    }
+
+    private void enter(MinecraftServer server, ServerPlayer p) {
+        saveHome(server, p);
+        drain(server, Integer.MAX_VALUE);
+        run(server, "execute in " + DIM + " run tp " + p.getScoreboardName() + " 0.5 64 0.5 180 -12");
+    }
+
+    private void welcome(ServerPlayer p) {
+        as(p, "title @s title {text:\"The Amber Reach\",color:\"gold\"}");
+        as(p, "title @s subtitle {text:\"Walk to the light\",color:\"yellow\"}");
+        as(p, "playsound minecraft:block.bell.resonate master @s ~ ~ ~ 1 0.6");
+        as(p, "tellraw @s {text:\"Use the Ring Key again, or type /ringhome, to go back.\",color:\"gray\"}");
+    }
+
+    private static Path homeFile(MinecraftServer server) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("amberreach-homes.properties");
+    }
+
+    private static Properties homes(MinecraftServer server) {
+        Properties props = new Properties();
+        if (Files.exists(homeFile(server))) {
+            try (Reader r = Files.newBufferedReader(homeFile(server))) { props.load(r); }
+            catch (IOException e) { LOG.warn("Could not read homes", e); }
+        }
+        return props;
+    }
+
+    private static void saveHome(MinecraftServer server, ServerPlayer p) {
+        String dim = "minecraft:overworld";
+        for (String d : new String[] {"minecraft:the_nether", "minecraft:the_end"})
+            if (p.level().dimension().toString().contains(d)) dim = d;
+        Properties props = homes(server);
+        props.setProperty(p.getStringUUID(), dim + " run tp " + p.getScoreboardName() + " "
+                + p.getX() + " " + p.getY() + " " + p.getZ());
+        try (Writer w = Files.newBufferedWriter(homeFile(server))) { props.store(w, null); }
+        catch (IOException e) { LOG.warn("Could not save home", e); }
+    }
+
+    private static void goHome(ServerPlayer p) {
+        MinecraftServer server = ((ServerLevel) p.level()).getServer();
+        String home = homes(server).getProperty(p.getStringUUID());
+        if (home == null || !run(server, "execute in " + home))
+            run(server, "execute in minecraft:overworld run spreadplayers 0 0 0 24 false " + p.getScoreboardName());
+    }
+
+    private void drain(MinecraftServer server, int max) {
+        ServerLevel level = reach(server);
+        if (level == null) return;
+        for (int i = 0; i < max && !queue.isEmpty(); i++) build(server, level, queue.poll());
+    }
+
+    private void build(MinecraftServer server, ServerLevel level, ChunkPos chunk) {
+        level.getChunk(chunk.x, chunk.z);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++)
+            for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++)
+                for (int y = Shape.MIN_Y; y <= Shape.MAX_Y; y++) {
+                    BlockState state = Shape.at(x, y, z);
+                    if (state != null) level.setBlock(pos.set(x, y, z), state, 2);
+                }
+        if (chunk.x == 0 && chunk.z == -6) furnish(server, level);
+    }
+
+    /** Chest and guards. Runs once, when the vault's chunk is first generated. */
+    private void furnish(MinecraftServer server, ServerLevel level) {
+        level.setBlock(new BlockPos(0, 65, -96), Blocks.CHEST.defaultBlockState(), 2);
+        String in = "execute in " + DIM + " run ";
+        run(server, in + "item replace block 0 65 -96 container.13 with minecraft:golden_boots["
+                + "minecraft:item_name=\"Ringwalker Boots\",minecraft:unbreakable={},minecraft:attribute_modifiers=["
+                + "{type:\"minecraft:jump_strength\",amount:0.3,operation:\"add_value\",slot:\"feet\",id:\"amberreach:jump\"},"
+                + "{type:\"minecraft:safe_fall_distance\",amount:16,operation:\"add_value\",slot:\"feet\",id:\"amberreach:fall\"},"
+                + "{type:\"minecraft:movement_speed\",amount:0.02,operation:\"add_value\",slot:\"feet\",id:\"amberreach:speed\"}]]");
+        run(server, in + "item replace block 0 65 -96 container.11 with minecraft:golden_apple 3");
+        for (int x : new int[] {-8, 8}) {
+            run(server, in + "summon minecraft:husk " + x + " 65 -88 {PersistenceRequired:1b,Tags:[\"amber_guard\"],"
+                    + "CustomName:\"Ring Warden\",Health:30f,attributes:["
+                    + "{id:\"minecraft:max_health\",base:30},{id:\"minecraft:scale\",base:1.5}]}");
+        }
+        run(server, in + "summon minecraft:camel 6 64 -12 {PersistenceRequired:1b,Tags:[\"amber_camel\"]}");
+    }
+
+    private void selfTest(MinecraftServer server) {
+        testTicks++;
+        String in = "execute in " + DIM + " ";
+        if (testTicks == 20) {
+            check("dimension registered", reach(server) != null);
+            check("forceload reach", run(server, in + "run forceload add -96 -160 95 63"));
+            for (String d : new String[] {"minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"})
+                check("forceload " + d, run(server, "execute in " + d + " run forceload add 1000 1000"));
+        }
+        if (testTicks == 400) {
+            check("queue drained", queue.isEmpty());
+            check("great ring", run(server, in + "if block 44 103 -96 #minecraft:terracotta")
+                    || run(server, in + "if block 44 103 -96 minecraft:ochre_froglight"));
+            check("core", run(server, in + "if block 0 103 -96 minecraft:shroomlight"));
+            check("chest has boots", run(server, in + "if items block 0 65 -96 container.13 minecraft:golden_boots"));
+            check("guards", run(server, in + "if entity @e[tag=amber_guard]"));
+            check("camel", run(server, in + "if entity @e[tag=amber_camel]"));
+            LOG.info("SELFTEST DONE");
+            server.halt(false);
+        }
+    }
+
+    private static void check(String name, boolean ok) {
+        LOG.info("SELFTEST {} {}", ok ? "PASS" : "FAIL", name);
+    }
+}
