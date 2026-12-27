@@ -16,9 +16,9 @@ fetch -o server/launch.jar "https://meta.fabricmc.net/v2/versions/loader/1.21.11
 cd server
 echo eula=true > eula.txt
 printf 'online-mode=false\nmax-tick-time=-1\n' > server.properties
-timeout 600 java -Xmx3G -Damberreach.test=true -jar launch.jar nogui > ../logs/with-mod.log 2>&1
+timeout -k 30 420 java -Xmx3G -Damberreach.test=true -jar launch.jar nogui > ../logs/with-mod.log 2>&1
 rm mods/amberreach-1.0.0.jar
-(sleep 120; echo stop) | timeout 400 java -Xmx3G -jar launch.jar nogui > ../logs/without-mod.log 2>&1
+(sleep 120; echo stop) | timeout -k 30 300 java -Xmx3G -jar launch.jar nogui > ../logs/without-mod.log 2>&1
 cd ..
 fail=0
 grep -q 'SELFTEST DONE' logs/with-mod.log || fail=1

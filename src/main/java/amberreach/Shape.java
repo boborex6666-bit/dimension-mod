@@ -1,11 +1,13 @@
 package amberreach;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 
 /** The terrain is a pure function of position, so chunks always agree with each other. */
-final class Shape {
+public final class Shape {
     static final int GROUND = 63;           // top block of the flat base
     static final int MIN_Y = GROUND + 1;
     static final int MAX_Y = GROUND + 90;
@@ -15,6 +17,17 @@ final class Shape {
         Blocks.ORANGE_TERRACOTTA, Blocks.TERRACOTTA, Blocks.YELLOW_TERRACOTTA,
         Blocks.RED_TERRACOTTA, Blocks.WHITE_TERRACOTTA
     };
+
+    public static void fill(ChunkAccess chunk) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
+        for (int x = x0; x < x0 + 16; x++)
+            for (int z = z0; z < z0 + 16; z++)
+                for (int y = MIN_Y; y <= MAX_Y; y++) {
+                    BlockState state = at(x, y, z);
+                    if (state != null) chunk.setBlockState(pos.set(x, y, z), state);
+                }
+    }
 
     static BlockState at(int x, int y, int z) {
         // vault under the core

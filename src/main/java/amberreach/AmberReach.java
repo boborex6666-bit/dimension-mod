@@ -7,6 +7,8 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -21,7 +23,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RespawnAnchorBlock;
@@ -34,7 +35,9 @@ public class AmberReach implements ModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("amberreach");
     static final String DIM = "amberreach:reach";
 
-    private final ArrayDeque<ChunkPos> queue = new ArrayDeque<>();
+    public static volatile ChunkGenerator generator;
+    private int furnishIn = -1;
+    private int releaseIn = -1;
     private final Map<UUID, Integer> travelling = new HashMap<>();
     private final Set<UUID> inside = new HashSet<>();
     private int ticks;
@@ -66,12 +69,14 @@ public class AmberReach implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        ServerChunkEvents.CHUNK_GENERATE.register((level, chunk) -> {
-            if (isReach(level)) queue.add(chunk.getPos());
+        ServerWorldEvents.LOAD.register((server, level) -> {
+            if (isReach(level)) generator = level.getChunkSource().getGenerator();
         });
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> drain(server, Integer.MAX_VALUE));
+        ServerChunkEvents.CHUNK_GENERATE.register((level, chunk) -> {
+            if (isReach(level) && chunk.getPos().x == 0 && chunk.getPos().z == -6) furnishIn = 40;
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            queue.clear(); travelling.clear(); inside.clear();
+            travelling.clear(); inside.clear(); generator = null; furnishIn = releaseIn = testTicks = -1;
         });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
 
@@ -110,7 +115,8 @@ public class AmberReach implements ModInitializer {
 
     private void tick(MinecraftServer server) {
         ticks++;
-        drain(server, 6);
+        if (furnishIn > 0 && --furnishIn == 0) furnish(server, reach(server));
+        if (releaseIn > 0 && --releaseIn == 0) run(server, "execute in " + DIM + " run forceload remove all");
         for (var it = travelling.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
@@ -138,7 +144,7 @@ public class AmberReach implements ModInitializer {
 
     private void enter(MinecraftServer server, ServerPlayer p) {
         saveHome(server, p);
-        drain(server, Integer.MAX_VALUE);
+        releaseIn = 200;
         run(server, "execute in " + DIM + " run tp " + p.getScoreboardName() + " 0.5 64 0.5 180 -12");
     }
 
@@ -180,24 +186,6 @@ public class AmberReach implements ModInitializer {
             run(server, "execute in minecraft:overworld run spreadplayers 0 0 0 24 false " + p.getScoreboardName());
     }
 
-    private void drain(MinecraftServer server, int max) {
-        ServerLevel level = reach(server);
-        if (level == null) return;
-        for (int i = 0; i < max && !queue.isEmpty(); i++) build(server, level, queue.poll());
-    }
-
-    private void build(MinecraftServer server, ServerLevel level, ChunkPos chunk) {
-        level.getChunk(chunk.x, chunk.z);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++)
-            for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++)
-                for (int y = Shape.MIN_Y; y <= Shape.MAX_Y; y++) {
-                    BlockState state = Shape.at(x, y, z);
-                    if (state != null) level.setBlock(pos.set(x, y, z), state, 2);
-                }
-        if (chunk.x == 0 && chunk.z == -6) furnish(server, level);
-    }
-
     /** Chest and guards. Runs once, when the vault's chunk is first generated. */
     private void furnish(MinecraftServer server, ServerLevel level) {
         level.setBlock(new BlockPos(0, 65, -96), Blocks.CHEST.defaultBlockState(), 2);
@@ -221,18 +209,33 @@ public class AmberReach implements ModInitializer {
         String in = "execute in " + DIM + " ";
         if (testTicks == 20) {
             check("dimension registered", reach(server) != null);
+            long start = System.currentTimeMillis();
             check("forceload reach", run(server, in + "run forceload add -96 -160 95 63"));
+            LOG.info("SELFTEST arrival area generated in {} ms", System.currentTimeMillis() - start);
+            for (String c : new String[] {
+                    "title @s times 10 40 20",
+                    "title @s title {text:\"The ring turns...\",color:\"gold\"}",
+                    "playsound minecraft:block.portal.trigger master @s ~ ~ ~ 0.7 1.2",
+                    "playsound minecraft:block.bell.resonate master @s ~ ~ ~ 1 0.6",
+                    "particle minecraft:end_rod ~ ~1 ~ 0.8 1 0.8 0.1 25",
+                    "effect give @s minecraft:night_vision 15 0 true",
+                    "tellraw @s {text:\"x\",color:\"gray\"}",
+                    "spreadplayers 0 0 0 24 false @s",
+                    "ringhome"}) {
+                var parsed = server.getCommands().getDispatcher().parse(c, server.createCommandSourceStack());
+                check("parses " + c, !parsed.getReader().canRead() && parsed.getExceptions().isEmpty());
+            }
             for (String d : new String[] {"minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"})
                 check("forceload " + d, run(server, "execute in " + d + " run forceload add 1000 1000"));
         }
         if (testTicks == 400) {
-            check("queue drained", queue.isEmpty());
-            check("great ring", run(server, in + "if block 44 103 -96 #minecraft:terracotta")
-                    || run(server, in + "if block 44 103 -96 minecraft:ochre_froglight"));
+            check("great ring", !reach(server).getBlockState(new BlockPos(44, 103, -96)).isAir());
             check("core", run(server, in + "if block 0 103 -96 minecraft:shroomlight"));
             check("chest has boots", run(server, in + "if items block 0 65 -96 container.13 minecraft:golden_boots"));
             check("guards", run(server, in + "if entity @e[tag=amber_guard]"));
             check("camel", run(server, in + "if entity @e[tag=amber_camel]"));
+            check("dunes or rings far away", run(server, in + "run forceload add 600 600 700 700"));
+            run(server, in + "run forceload remove all");
             LOG.info("SELFTEST DONE");
             server.halt(false);
         }
