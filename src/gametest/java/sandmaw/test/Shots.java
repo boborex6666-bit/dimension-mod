@@ -38,22 +38,25 @@ public class Shots implements FabricClientGameTest {
             context.waitTicks(200);
             shot(context, "02_oasis");
 
-            run(game, "tp @a 0.5 110 0.5 0 0");
-            context.waitTicks(100);
-            run(game, "fill -45 89 -35 45 89 85 sandmaw:dune_sand");
-            run(game, "tp @a 0.5 101 -12.5 0 10");
-            run(game, "summon sandmaw:dune_worm -14 90 36 {NoAI:1b,Rotation:[100f,0f]}");
-            run(game, "summon sandmaw:ember_worm 6 90 22 {NoAI:1b,Rotation:[100f,0f]}");
-            run(game, "summon sandmaw:slate_worm 24 90 56 {NoAI:1b,Rotation:[100f,0f]}");
+            // a stage high above empty dunes; spectators do not fall
+            server.runCommand("gamemode spectator @a");
+            run(game, "tp @a 600.5 130 590.5 0 10");
+            context.waitTicks(200);
+            run(game, "fill 555 109 565 645 109 685 sandmaw:dune_sand");
+            run(game, "tp @a 600.5 121 587.5 0 10");
+            run(game, "summon sandmaw:dune_worm 586 110 636 {NoAI:1b,Rotation:[100f,0f]}");
+            run(game, "summon sandmaw:ember_worm 606 110 622 {NoAI:1b,Rotation:[100f,0f]}");
+            run(game, "summon sandmaw:slate_worm 624 110 656 {NoAI:1b,Rotation:[100f,0f]}");
             context.waitTicks(100);
             shot(context, "03_worms");
             run(game, "kill @e[type=!player]");
             context.waitTicks(40);
             run(game, "kill @e[type=item]");
-            run(game, "tp @a 0.5 108 -20.5 0 8");
-            run(game, "summon sandmaw:grandfather_worm 0 90 55 {NoAI:1b,Rotation:[115f,0f]}");
+            run(game, "tp @a 600.5 128 579.5 0 8");
+            run(game, "summon sandmaw:grandfather_worm 600 110 655 {NoAI:1b,Rotation:[115f,0f]}");
             context.waitTicks(100);
             shot(context, "04_grandfather_and_corpses");
+            server.runCommand("gamemode creative @a");
 
             server.runCommand("clear @a");
             for (String item : new String[] {"thumper", "netherite_thumper", "worm_tooth", "worm_skin",
@@ -126,6 +129,7 @@ public class Shots implements FabricClientGameTest {
 
         server.runOnServer(s -> {
             ServerPlayer p = player(s);
+            check("one tamed worm", worms(p, false).size() == 1);
             SandWorm worm = worms(p, false).get(0);
             worm.teleportTo(p.getX() + 30, p.getY(), p.getZ());
             p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.THUMPER));
@@ -173,7 +177,7 @@ public class Shots implements FabricClientGameTest {
 
     private static List<SandWorm> worms(ServerPlayer p, boolean baby) {
         return ((ServerLevel) p.level()).getEntitiesOfClass(SandWorm.class, p.getBoundingBox().inflate(120),
-                w -> w.isAlive() && w.isBaby() == baby);
+                w -> w.isAlive() && w.isTamed() && w.isBaby() == baby);
     }
 
     private static void check(String name, boolean ok) {
