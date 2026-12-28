@@ -139,7 +139,7 @@ public final class Gear {
             if (!Sandmaw.inDunes(level)) return;
             thump(level, p);
             double a = Math.toRadians(p.getYRot());
-            WormBook.summon(level, entry, p.getX() - Math.sin(a) * 6, p.getY() + 0.5, p.getZ() + Math.cos(a) * 6);
+            WormBook.summon(level, entry, p.getX() - Math.sin(a) * 10, p.getY() + 0.5, p.getZ() + Math.cos(a) * 10);
         }
     }
 
@@ -154,7 +154,7 @@ public final class Gear {
             }
             thump(level, p);
             double a = Math.toRadians(p.getYRot());
-            int x = (int) (p.getX() - Math.sin(a) * 24), z = (int) (p.getZ() + Math.cos(a) * 24);
+            int x = (int) (p.getX() - Math.sin(a) * 40), z = (int) (p.getZ() + Math.cos(a) * 40);
             int y = server.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             Content.GRANDFATHER.spawn(server, new BlockPos(x, y, z), EntitySpawnReason.EVENT);
             server.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 8f, 0.5f);

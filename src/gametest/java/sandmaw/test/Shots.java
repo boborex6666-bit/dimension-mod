@@ -23,18 +23,20 @@ public class Shots implements FabricClientGameTest {
             context.waitTicks(200);
             shot(context, "02_oasis");
 
-            run(game, "tp @a 0.5 100 0.5 0 0");
-            run(game, "fill -14 89 -4 24 89 30 sandmaw:dune_sand");
-            run(game, "tp @a 0.5 93 -1.5 0 8");
-            run(game, "summon sandmaw:dune_worm -9 90 16 {NoAI:1b,Rotation:[180f,0f]}");
-            run(game, "summon sandmaw:ember_worm 1 90 18 {NoAI:1b,Rotation:[150f,0f]}");
-            run(game, "summon sandmaw:slate_worm 12 90 16 {NoAI:1b,Rotation:[130f,0f]}");
+            run(game, "tp @a 0.5 110 0.5 0 0");
+            context.waitTicks(100);
+            run(game, "fill -45 89 -5 45 89 85 sandmaw:dune_sand");
+            run(game, "tp @a 0.5 101 -12.5 0 10");
+            run(game, "summon sandmaw:dune_worm -18 90 30 {NoAI:1b,Rotation:[145f,0f]}");
+            run(game, "summon sandmaw:ember_worm 0 90 24 {NoAI:1b,Rotation:[180f,0f]}");
+            run(game, "summon sandmaw:slate_worm 20 90 32 {NoAI:1b,Rotation:[215f,0f]}");
             context.waitTicks(100);
             shot(context, "03_worms");
             run(game, "kill @e[type=!player]");
             context.waitTicks(40);
             run(game, "kill @e[type=item]");
-            run(game, "summon sandmaw:grandfather_worm 0 90 24 {NoAI:1b,Rotation:[150f,0f]}");
+            run(game, "tp @a 0.5 108 -20.5 0 8");
+            run(game, "summon sandmaw:grandfather_worm 0 90 50 {NoAI:1b,Rotation:[145f,0f]}");
             context.waitTicks(100);
             shot(context, "04_grandfather_and_corpses");
 

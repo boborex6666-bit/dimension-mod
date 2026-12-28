@@ -14,7 +14,7 @@ public class WormRenderer<T extends Mob> extends MobRenderer<T, WormState, WormM
     private final String skin;
 
     WormRenderer(EntityRendererProvider.Context context, ModelPart root, String skin) {
-        super(context, new WormModel(root), 1.6f);
+        super(context, new WormModel(root), 1.4f);
         this.skin = skin;
     }
 

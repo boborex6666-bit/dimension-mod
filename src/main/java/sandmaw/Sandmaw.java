@@ -48,7 +48,7 @@ public class Sandmaw implements ModInitializer {
             if (level.getEntitiesOfClass(SandWorm.class, p.getBoundingBox().inflate(112), w -> !w.isTamed()).size() >= 2) continue;
             var random = level.getRandom();
             double a = random.nextDouble() * Math.PI * 2;
-            int x = (int) (p.getX() + Math.cos(a) * 56), z = (int) (p.getZ() + Math.sin(a) * 56);
+            int x = (int) (p.getX() + Math.cos(a) * 72), z = (int) (p.getZ() + Math.sin(a) * 72);
             if (!level.hasChunk(x >> 4, z >> 4)) continue;
             BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
             String biome = level.getBiome(at).unwrapKey().map(k -> k.identifier().getPath()).orElse("");

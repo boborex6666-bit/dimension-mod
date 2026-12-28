@@ -43,10 +43,10 @@ import sandmaw.WormBook;
 
 public class SandWorm extends PathfinderMob {
     public enum Kind {
-        DUNE(200, 14, 0.32, 10, 1.0),
-        EMBER(180, 20, 0.40, 8, 0.9),
-        SLATE(320, 16, 0.25, 18, 1.15),
-        GRANDFATHER(1024, 30, 0.36, 20, 2.6);
+        DUNE(300, 16, 0.34, 10, 2.5),
+        EMBER(260, 22, 0.42, 8, 2.2),
+        SLATE(450, 18, 0.28, 16, 3.0),
+        GRANDFATHER(1024, 34, 0.40, 20, 6.0);
 
         final double health, damage, speed, armor, scale;
         Kind(double health, double damage, double speed, double armor, double scale) {
@@ -85,7 +85,8 @@ public class SandWorm extends PathfinderMob {
                 .add(Attributes.ARMOR, kind.armor)
                 .add(Attributes.ARMOR_TOUGHNESS, kind == Kind.GRANDFATHER ? 12 : 4)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1)
-                .add(Attributes.STEP_HEIGHT, 2)
+                .add(Attributes.STEP_HEIGHT, Math.min(10, 1.5 * kind.scale))
+                .add(Attributes.CAMERA_DISTANCE, 6 * kind.scale)
                 .add(Attributes.FOLLOW_RANGE, 64)
                 .add(Attributes.SCALE, kind.scale);
     }
@@ -121,7 +122,7 @@ public class SandWorm extends PathfinderMob {
         var scale = getAttribute(Attributes.SCALE);
         if (scale == null) return;
         boolean baby = entityData.get(FLAGS) != null && flag(BABY);
-        scale.setBaseValue(baby ? 0.28 : kind.scale);
+        scale.setBaseValue(baby ? 0.4 : kind.scale);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(baby ? 24 : kind.health);
         refreshDimensions();
     }
@@ -219,6 +220,7 @@ public class SandWorm extends PathfinderMob {
         if (isBurrowed() && source.getEntity() != null) return false;
         if (source.getEntity() != null && getPassengers().contains(source.getEntity())) return false;
         if (isBoss() && source.is(DamageTypeTags.IS_PROJECTILE)) amount *= 0.4f;
+        if (isBoss()) amount *= 0.5f;
         boolean hurt = super.hurtServer(level, source, amount);
         if (hurt && !isTamed() && source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof SandWorm)) {
             setTarget(attacker);
@@ -317,7 +319,7 @@ public class SandWorm extends PathfinderMob {
         }
         if (isTamed()) {
             Player master = level.getPlayerByUUID(UUID.fromString(owner));
-            if (!sitting && master != null && distanceTo(master) > 14) steer(master.position(), 1.2);
+            if (!sitting && master != null && distanceTo(master) > 10 + 3 * getScale()) steer(master.position(), 1.2);
             return;
         }
         if (target == null) {
@@ -331,7 +333,7 @@ public class SandWorm extends PathfinderMob {
         if (!isBaby() && --ability <= 0) fight(level, target);
         if (isBaby()) return;
         steer(target.position(), isBurrowed() ? 2.0 : 1.0);
-        if (isBurrowed() && distanceTo(target) < 5 * getScale()) surface(level);
+        if (isBurrowed() && distanceTo(target) < 3.5 * getScale()) surface(level);
         if (tickCount % 20 == 0 && distanceTo(target) < 3 + 1.8 * getScale()) doHurtTarget(level, target);
     }
 
@@ -345,7 +347,7 @@ public class SandWorm extends PathfinderMob {
                 playSound(SoundEvents.ENDER_DRAGON_GROWL, 8f, 0.6f);
                 for (int i = 0; i < stage; i++) {
                     SandWorm child = Content.EMBER_WORM.spawn(level,
-                            blockPosition().offset(i == 0 ? 12 : -12, 1, 0), EntitySpawnReason.MOB_SUMMONED);
+                            blockPosition().offset(i == 0 ? 24 : -24, 1, 0), EntitySpawnReason.MOB_SUMMONED);
                     if (child != null) child.setTarget(target);
                 }
             }
@@ -474,7 +476,7 @@ public class SandWorm extends PathfinderMob {
     }
 
     @Override protected void positionRider(Entity passenger, Entity.MoveFunction move) {
-        double top = isBurrowed() ? 0.6 : 2.6 * getScale();
+        double top = (isBurrowed() ? 1.0 : 3.45) * getScale();
         move.accept(passenger, getX(), getY() + top, getZ());
     }
 

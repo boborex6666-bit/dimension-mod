@@ -10,7 +10,7 @@ import net.minecraft.client.model.geom.builders.*;
  * y = 24 is the ground, negative z is forward. Texture regions match tools/art.py.
  */
 public class WormModel extends EntityModel<WormState> {
-    private static final int SEGMENTS = 7;
+    private static final int SEGMENTS = 10;
     private final ModelPart head, harness;
     private final ModelPart[] jaws = new ModelPart[4];
     private final ModelPart[] body = new ModelPart[SEGMENTS];
@@ -56,7 +56,7 @@ public class WormModel extends EntityModel<WormState> {
         }
         PartDefinition previous = root;
         for (int i = 0; i < SEGMENTS; i++) {
-            int size = 38 - i * 4;
+            int size = 38 - i * 3;
             CubeListBuilder cube = box(0, 64, -size / 2f, -size / 2f, 0, size, size, 16);
             previous = previous.addOrReplaceChild("seg" + i, cube, PartPose.offset(0, 0, i == 0 ? -8 : 15));
             previous.addOrReplaceChild("ridge", box(112, 64, -4, -size / 2f - 3, 3, 8, 3, 9), PartPose.ZERO);
@@ -75,7 +75,7 @@ public class WormModel extends EntityModel<WormState> {
         body[0].y = (headY + 4) / 2 + 2 + s.sink;
         for (int i = 0; i < SEGMENTS; i++) {
             body[i].yRot = s.corpse ? 0.08f : (float) Math.sin(t - i * 0.9f) * 0.17f;
-            if (i > 0) body[i].y = i < 4 ? 2.5f : 2;
+            if (i > 0) body[i].y = i < 4 ? 1.8f : 1.3f;
         }
         float open = s.corpse ? 0.7f : 0.32f + (float) Math.sin(t * 1.7f) * 0.2f;
         jaws[0].xRot = -open;
