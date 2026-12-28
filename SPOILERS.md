@@ -1,32 +1,27 @@
 # SPOILERS - open only if the recording stalls
+Cheats on. Get in: `/execute in amberreach:reach run tp @s 0.5 64 0.5 180 -12`
 
-Coordinates are inside the dimension. Commands need cheats enabled.
-Go in first: `/execute in amberreach:reach run tp @s 0.5 64 0.5 180 -12`
+## Where things are (x y z inside the dimension; north = straight ahead on arrival)
+- Great Ring landmark: 0 103 -96
+- Vault under the ring, chest (Halo Blade, golden apples, shards): 0 65 -96
+- Orrery Keeper arena (boss), behind the ring: 0 65 -152. Drops the Keeper Core.
+- Shrine with loot urn: -40 65 -28
+- Spire with loot urn on top: 42 89 -52
+- Fallen ring ruin with urn and crystals: 38 65 22
+- More shrines, spires, ruins and standing rings are scattered further out.
+- Dune Striders (peaceful): near arrival. Shardlings (hostile): vault, and they spawn as you explore.
 
-## What's there
-- **The Great Ring** (landmark): centre 0 103 -96, straight ahead (north) of arrival.
-  `/tp @s 0 66 -60`
-- **The core**: glowing sphere in the middle of the ring.
-- **The vault**: under the core, floor at y 64. Chest at 0 65 -96 with Ringwalker Boots
-  (higher jump, much safer falls, a bit faster, unbreakable) and 3 golden apples.
-  `/tp @s 0 65 -90`
-- **Two Ring Wardens** (large husks): -8 65 -88 and 8 65 -88.
-- **A camel**: 6 64 -12.
-- **Smaller standing rings**: scattered all over, outside the arrival corridor.
-- **Dunes**: everywhere away from the corridor.
+## Items
+- Sunshard: break crystal clusters or urns, or kill Shardlings.
+- Halo Blade: right-click dashes. Craft: 2 shards in a column over a stick (or take it from the vault).
+- Orbit Charm: right-click launches you up, then you drift down. Craft: Keeper Core in the middle, shard on each of the 4 sides.
 
-## Force things manually
-Boots:
-```
-/give @s minecraft:golden_boots[minecraft:item_name="Ringwalker Boots",minecraft:unbreakable={},minecraft:attribute_modifiers=[{type:"minecraft:jump_strength",amount:0.3,operation:"add_value",slot:"feet",id:"amberreach:jump"},{type:"minecraft:safe_fall_distance",amount:16,operation:"add_value",slot:"feet",id:"amberreach:fall"},{type:"minecraft:movement_speed",amount:0.02,operation:"add_value",slot:"feet",id:"amberreach:speed"}]]
-```
-Warden:
-```
-/summon minecraft:husk ~3 ~ ~ {PersistenceRequired:1b,CustomName:"Ring Warden",Health:30f,attributes:[{id:"minecraft:max_health",base:30},{id:"minecraft:scale",base:1.5}]}
-```
-Camel: `/summon minecraft:camel ~3 ~ ~`
-
-Ring Key:
-```
-/give @s minecraft:clock[minecraft:custom_data={ring_key:true},minecraft:item_name="Ring Key"]
-```
+## Force things
+    /give @s amberreach:ring_key
+    /give @s amberreach:halo_blade
+    /give @s amberreach:orbit_charm
+    /give @s amberreach:keeper_core
+    /give @s amberreach:sunshard 16
+    /summon amberreach:keeper ~5 ~ ~
+    /summon amberreach:shardling ~3 ~ ~
+    /summon amberreach:strider ~3 ~ ~
