@@ -40,7 +40,7 @@ public class Shots implements FabricClientGameTest {
 
             run(game, "tp @a 0.5 110 0.5 0 0");
             context.waitTicks(100);
-            run(game, "fill -45 89 -5 45 89 85 sandmaw:dune_sand");
+            run(game, "fill -45 89 -35 45 89 85 sandmaw:dune_sand");
             run(game, "tp @a 0.5 101 -12.5 0 10");
             run(game, "summon sandmaw:dune_worm -14 90 36 {NoAI:1b,Rotation:[100f,0f]}");
             run(game, "summon sandmaw:ember_worm 6 90 22 {NoAI:1b,Rotation:[100f,0f]}");
