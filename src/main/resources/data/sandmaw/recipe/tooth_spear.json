@@ -1,0 +1,17 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  "  T",
+  " W ",
+  "W  "
+ ],
+ "key": {
+  "T": "sandmaw:worm_tooth",
+  "W": "minecraft:stick"
+ },
+ "result": {
+  "id": "sandmaw:tooth_spear",
+  "count": 1
+ }
+}

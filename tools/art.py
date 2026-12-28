@@ -1,212 +1,185 @@
-"""Generates every texture and the block/item JSON. Run from the repo root."""
+#!/usr/bin/env python3
+"""Paints every texture. Run from the repo root."""
 import json, math, os, random
-from PIL import Image
-A = 'src/main/resources/assets/amberreach'
-D = 'src/main/resources/data'
+from PIL import Image, ImageDraw
 
-def rgb(h): return tuple(int(h[i:i+2], 16) for i in (0, 2, 4)) + (255,)
+ROOT = 'src/main/resources/assets/sandmaw/textures'
+
+def shade(c, d): return tuple(max(0, min(255, v + d)) for v in c)
 def save(img, path):
-    os.makedirs(os.path.dirname(path), exist_ok=True); img.save(path)
-def dump(path, obj):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path, 'w').write(json.dumps(obj, indent=1))
+    p = f'{ROOT}/{path}.png'; os.makedirs(os.path.dirname(p), exist_ok=True); img.save(p)
 
-STONE = [rgb(c) for c in ('5a2a1c', '7d3a22', 'a1522a', 'c06d33', 'd98c45')]
-SAND = [rgb(c) for c in ('b4632f', 'c4733a', 'd28446', 'dd9554')]
-GOLD = [rgb(c) for c in ('a86a10', 'e0a020', 'ffd24a', 'fff2a8')]
-TEAL = [rgb(c) for c in ('0b5560', '14909a', '3fd8d0', 'c8fff6')]
-
-def noise(pal, seed, w=16, h=16):
-    r = random.Random(seed); im = Image.new('RGBA', (w, h))
+def noise(w, h, base, amp=12, seed=0):
+    r = random.Random(seed); img = Image.new('RGBA', (w, h))
     for x in range(w):
-        for y in range(h): im.putpixel((x, y), r.choice(pal))
-    return im
+        for y in range(h): img.putpixel((x, y), shade(base, r.randint(-amp, amp)) + (255,))
+    return img
 
-def ringstone():
-    im = Image.new('RGBA', (16, 16)); r = random.Random(1)
-    for x in range(16):
-        for y in range(16):
-            band = (y + int(1.5 * math.sin(x * math.pi / 8))) % 16 // 4
-            i = [1, 2, 3, 2][band] + r.choice((0, 0, 0, -1, 1))
-            if (y + int(1.5 * math.sin(x * math.pi / 8))) % 4 == 0: i = 0
-            im.putpixel((x, y), STONE[max(0, min(4, i))])
-    return im
+# ---- worm hides: regions match WormModel.java ----
+SKINS = {
+    'dune': ((188, 142, 88), (226, 190, 128), (110, 72, 44)),
+    'ember': ((150, 62, 40), (218, 112, 52), (74, 26, 22)),
+    'slate': ((104, 108, 116), (158, 164, 170), (52, 54, 64)),
+    'grandfather': ((76, 62, 74), (178, 150, 100), (32, 22, 34)),
+}
 
-def rune():
-    im = ringstone()
-    for x in range(16):
-        for y in range(16):
-            d = math.hypot(x - 7.5, y - 7.5)
-            if 4.2 <= d <= 5.8: im.putpixel((x, y), GOLD[2 if d < 5 else 1])
-            if d <= 1.6: im.putpixel((x, y), GOLD[3])
-    return im
+def hide(w, h, pal, seed):
+    base, light, dark = pal
+    img = noise(w, h, base, 10, seed); d = ImageDraw.Draw(img); r = random.Random(seed + 1)
+    for y in range(0, h, 6):
+        d.line([(0, y), (w, y)], fill=dark + (255,))
+        d.line([(0, y + 1), (w, y + 1)], fill=light + (255,))
+        for x in range((y // 6) % 2 * 5, w, 10):
+            d.line([(x, y + 2), (x, y + 5)], fill=shade(base, -28) + (255,))
+    for _ in range(w * h // 60):
+        x, y = r.randrange(w), r.randrange(h); d.point((x, y), fill=r.choice([light, dark]) + (255,))
+    return img
 
-def glass():
-    im = Image.new('RGBA', (16, 16), (255, 176, 40, 70))
+def worm(name, pal, dead):
+    base, light, dark = pal
+    img = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
+    img.paste(hide(120, 60, pal, 5), (0, 0))
+    img.paste(hide(112, 56, pal, 9), (0, 64))
+    bone = (226, 214, 178) if name != 'grandfather' else (246, 214, 120)
+    img.paste(noise(28, 12, bone, 8, 2), (124, 0))
+    img.paste(noise(28, 14, shade(bone, -30), 8, 3), (124, 14))
+    for box, pos, seed in (((68, 24), (152, 0), 11), ((48, 34), (152, 28), 12)):
+        img.paste(hide(box[0], box[1], (shade(base, -18), base, dark), seed), pos)
+    img.paste(noise(34, 12, dark, 12, 4), (112, 64))
+    throat = noise(58, 29, (86, 22, 30), 8, 6); d = ImageDraw.Draw(throat)
+    # front face of the throat box starts at u=1, v=1
+    for i, c in enumerate([(120, 30, 40), (86, 20, 30), (52, 10, 20), (18, 2, 8)]):
+        d.ellipse([1 + i * 3, 1 + i * 3, 28 - i * 3, 28 - i * 3], fill=c + (255,))
     for i in range(16):
-        for p in ((i, 0), (i, 15), (0, i), (15, i)): im.putpixel(p, (240, 160, 30, 255))
-    for i in range(3, 8): im.putpixel((i, 10 - i), (255, 244, 190, 210))
-    return im
+        a = i * math.pi / 8; d.point((14 + round(11 * math.cos(a)), 14 + round(11 * math.sin(a))), fill=bone + (255,))
+    img.paste(throat, (0, 176))
+    leather = noise(76, 17, (112, 60, 30), 8, 8); d = ImageDraw.Draw(leather)
+    for x in range(2, 76, 9): d.rectangle([x, 2, x + 2, 14], fill=(188, 192, 198, 255))
+    img.paste(leather, (0, 208))
+    if dead:
+        g = img.convert('LA').convert('RGBA')
+        img = Image.blend(img, g, 0.6); img.putalpha(g.getchannel('A'))
+    save(img, f'entity/{name}' + ('_dead' if dead else ''))
 
-def shard_block():
-    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    for cx, top, h in ((4, 6, 10), (9, 1, 15), (13, 8, 8), (7, 10, 6)):
-        for y in range(top, top + h):
-            half = min(2, (y - top) // 2 + 0)
-            for x in range(cx - half, cx + half + 1):
-                if 0 <= x < 16 and 0 <= y < 16:
-                    im.putpixel((x, y), TEAL[3 if x == cx - half else 2 if x <= cx else 1])
-    return im
+for n, p in SKINS.items():
+    worm(n, p, False); worm(n, p, True)
 
-def urn(top):
-    im = ringstone()
+# ---- blocks ----
+def sand(name, base, seed):
+    img = noise(16, 16, base, 9, seed); d = ImageDraw.Draw(img)
+    for y in (3, 8, 13):
+        for x in range(16): d.point((x, y + round(math.sin(x * math.pi / 8 + y))), fill=shade(base, -18) + (255,))
+    save(img, f'block/{name}')
+
+sand('dune_sand', (222, 184, 112), 1); sand('ember_sand', (184, 90, 48), 2); sand('bone_sand', (198, 188, 164), 3)
+
+def bricks(name, base, mortar, seed, glyph=None):
+    img = noise(16, 16, base, 8, seed); d = ImageDraw.Draw(img)
+    for y in (0, 8): d.line([(0, y), (15, y)], fill=mortar + (255,))
+    d.line([(0, 0), (0, 8)], fill=mortar + (255,)); d.line([(8, 8), (8, 15)], fill=mortar + (255,))
+    if glyph:
+        d.ellipse([3, 3, 12, 12], outline=glyph + (255,)); d.ellipse([6, 6, 9, 9], outline=glyph + (255,))
+        for p in ((7, 2), (7, 13), (2, 7), (13, 7)): d.point(p, fill=glyph + (255,))
+    save(img, f'block/{name}')
+
+bricks('dune_stone', (184, 146, 96), (140, 106, 70), 4)
+bricks('temple_brick', (128, 92, 68), (70, 48, 40), 5)
+bricks('temple_glyph', (108, 76, 60), (60, 40, 34), 6, (70, 220, 240))
+
+img = noise(16, 16, (240, 190, 90), 20, 7); d = ImageDraw.Draw(img)
+d.rectangle([0, 0, 15, 15], outline=(96, 66, 44, 255)); d.rectangle([5, 5, 10, 10], fill=(255, 240, 180, 255))
+save(img, 'block/temple_lamp')
+img = noise(16, 16, (50, 34, 46), 7, 8); d = ImageDraw.Draw(img)
+d.polygon([(8, 1), (14, 8), (8, 14), (1, 8)], outline=(214, 170, 80, 255))
+d.ellipse([5, 5, 11, 11], fill=(60, 210, 245, 255)); d.ellipse([7, 6, 8, 7], fill=(220, 255, 255, 255))
+save(img, 'block/rift_altar')
+img = noise(16, 16, (176, 128, 84), 10, 9); d = ImageDraw.Draw(img)
+for i in range(0, 32, 5): d.line([(i, 0), (i - 16, 16)], fill=(120, 80, 52, 255))
+d.rectangle([0, 0, 15, 15], outline=(90, 60, 40, 255))
+save(img, 'block/worm_tarp')
+img = noise(16, 16, (150, 110, 66), 10, 10); d = ImageDraw.Draw(img)
+for y in range(1, 16, 4):
+    for x in range(0, 16, 4): d.line([(x, y), (x + 2, y + 2), (x + 4, y)], fill=(96, 68, 40, 255))
+save(img, 'block/palm_log')
+r = random.Random(11); img = noise(16, 16, (66, 142, 60), 22, 11)
+for _ in range(46): img.putpixel((r.randrange(16), r.randrange(16)), (0, 0, 0, 0))
+save(img, 'block/palm_leaves')
+img = noise(16, 16, (226, 216, 186), 9, 12); d = ImageDraw.Draw(img)
+for x in (3, 9, 13): d.line([(x, 0), (x - 1, 15)], fill=(178, 164, 132, 255))
+save(img, 'block/worm_bone')
+
+def water(name, size, frames):
+    img = Image.new('RGBA', (size, size * frames))
+    for f in range(frames):
+        for x in range(size):
+            for y in range(size):
+                p = 2 * math.pi / size; t = 2 * math.pi * f / frames
+                v = math.sin(x * p + t) + math.sin(y * p * 2 - t) + math.sin((x + y) * p + t)
+                img.putpixel((x, y + f * size), shade((30, 150, 240), int(v * 22)) + (235,))
+    save(img, f'block/{name}')
+    json.dump({'animation': {'frametime': 3}}, open(f'{ROOT}/block/{name}.png.mcmeta', 'w'))
+
+water('nectar_still', 16, 16); water('nectar_flow', 32, 16)
+
+# ---- items ----
+OUT = (40, 24, 20, 255)
+def item(name, draw):
+    img = Image.new('RGBA', (16, 16), (0, 0, 0, 0)); draw(ImageDraw.Draw(img))
+    edge = img.copy()
     for x in range(16):
         for y in range(16):
-            if top:
-                d = max(abs(x - 7.5), abs(y - 7.5))
-                if d < 4: im.putpixel((x, y), rgb('2a120c'))
-                elif d < 6: im.putpixel((x, y), GOLD[1])
-            elif y in (3, 4, 12): im.putpixel((x, y), GOLD[2 if y == 3 else 1])
-            elif y in (7, 8) and x % 4 in (1, 2): im.putpixel((x, y), TEAL[2])
-    return im
+            if img.getpixel((x, y))[3] == 0 and any(0 <= x + a < 16 and 0 <= y + b < 16 and img.getpixel((x + a, y + b))[3]
+                                                    for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                edge.putpixel((x, y), OUT)
+    save(edge, f'item/{name}')
 
-def art(rows, pal):
-    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    assert len(rows) == 16 and all(len(r) == 16 for r in rows), rows
-    for y, row in enumerate(rows):
-        for x, c in enumerate(row):
-            if c != '.': im.putpixel((x, y), rgb(pal[c]))
-    return im
+BONE, GOLD, IRON, WOOD, BLUE = (232, 220, 186), (240, 196, 80), (196, 200, 208), (124, 84, 48), (50, 170, 245)
 
-def pix(fn):
-    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    for x in range(16):
-        for y in range(16):
-            c = fn(x, y)
-            if c: im.putpixel((x, y), c)
-    return im
+def sword(blade, edge, grip):
+    def f(d):
+        d.line([(5, 9), (13, 1)], fill=blade, width=2); d.line([(7, 9), (14, 2)], fill=edge)
+        d.line([(3, 7), (8, 12)], fill=grip, width=2); d.line([(1, 14), (4, 11)], fill=WOOD, width=2)
+    return f
+def spear(tip, edge, band):
+    def f(d):
+        d.line([(1, 14), (10, 5)], fill=WOOD); d.polygon([(9, 4), (14, 1), (11, 6)], fill=tip)
+        d.line([(11, 4), (13, 2)], fill=edge); d.line([(8, 6), (9, 7)], fill=band, width=2)
+    return f
 
-def ring_px(x, y, cx, cy, r, t=1.0):
-    d = math.hypot(x - cx, y - cy)
-    if abs(d - r) <= t: return GOLD[3 if x + y < cx + cy - 3 else 2 if x + y < cx + cy + 2 else 1]
-    if abs(d - r) <= t + .7: return rgb('5a3306')
-
-def key(x, y):
-    c = ring_px(x, y, 5, 5, 3.4)
-    if c: return c
-    if math.hypot(x - 5, y - 5) <= 1.4: return TEAL[2]
-    if 7 <= x <= 13 and y in (x, x + 1): return GOLD[2 if y == x else 1]
-    if (x, y) in ((13, 11), (14, 12), (11, 9), (12, 8)): return GOLD[1]
-
-def shard(x, y):
-    d = abs((x - y) - 0) ; s = x + y
-    half = 4 - abs(s - 15) / 2.2
-    u = x - (15 - y)
-    if abs(u) <= half and 2 <= y <= 14: return TEAL[3 if u < -1 else 2 if u <= 0 else 1]
-    if abs(u) <= half + 1 and 1 <= y <= 15: return TEAL[0]
-
-def blade(x, y):
-    u = x + y - 15
-    if 5 <= x <= 14 and abs(u) <= 1: return (TEAL[3], GOLD[3], GOLD[2])[u + 1]
-    if 5 <= x <= 15 and abs(u) == 2: return rgb('5a3306')
-    c = ring_px(x, y, 5, 10, 2.8, .6)
-    if c: return c
-    if 0 <= x <= 3 and abs(u) <= 0: return STONE[1]
-    if (x, y) == (1, 15): return TEAL[2]
-
-def charm(x, y):
-    c = ring_px(x, y, 7.5, 9, 5, .9)
-    if c: return c
-    if math.hypot(x - 7.5, y - 9) <= 2.4: return TEAL[3 if x < 7 and y < 9 else 2]
-    if y <= 3 and x in (6, 9): return GOLD[1]
-    if y == 1 and 6 <= x <= 9: return GOLD[2]
-
-def core(x, y):
-    d = math.hypot(x - 7.5, y - 7.5)
-    if d <= 2.5: return TEAL[3]
-    if d <= 4: return TEAL[2]
-    if 5.3 <= d <= 7 : return GOLD[2 if x + y < 15 else 1]
-
-blocks = {'ringstone': ringstone(), 'rune_ringstone': rune(), 'amber_glass': glass(),
-          'sunshard_cluster': shard_block(), 'amber_sand': noise(SAND, 2)}
-for n, im in blocks.items():
-    save(im, f'{A}/textures/block/{n}.png')
-    kind, slot = ('cross', 'cross') if n == 'sunshard_cluster' else ('cube_all', 'all')
-    dump(f'{A}/models/block/{n}.json', {'parent': f'minecraft:block/{kind}', 'textures': {slot: f'amberreach:block/{n}'}})
-save(urn(False), f'{A}/textures/block/amber_urn.png'); save(urn(True), f'{A}/textures/block/amber_urn_top.png')
-dump(f'{A}/models/block/amber_urn.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
-    'side': 'amberreach:block/amber_urn', 'top': 'amberreach:block/amber_urn_top', 'bottom': 'amberreach:block/ringstone'}})
-all_blocks = list(blocks) + ['amber_urn']
-for n in all_blocks:
-    dump(f'{A}/blockstates/{n}.json', {'variants': {'': {'model': f'amberreach:block/{n}'}}})
-    dump(f'{A}/items/{n}.json', {'model': {'type': 'minecraft:model', 'model': f'amberreach:block/{n}'}})
-    drop = 'amberreach:' + n
-    pool = {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': drop}]}
-    if n == 'sunshard_cluster':
-        pool['entries'] = [{'type': 'minecraft:item', 'name': 'amberreach:sunshard',
-                            'functions': [{'function': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': 1, 'max': 2}}]}]
-    if n == 'amber_urn':
-        pool['rolls'] = 3
-        pool['entries'] = [{'type': 'minecraft:item', 'name': i, 'weight': w} for i, w in
-                           (('amberreach:sunshard', 5), ('minecraft:gold_ingot', 2), ('minecraft:bread', 3), ('minecraft:golden_carrot', 2))]
-    dump(f'{D}/amberreach/loot_table/blocks/{n}.json', {'type': 'minecraft:block', 'pools': [pool]})
-dump(f'{D}/minecraft/tags/block/mineable/pickaxe.json', {'values': [f'amberreach:{n}' for n in ('ringstone', 'rune_ringstone', 'amber_urn', 'sunshard_cluster')]})
-dump(f'{D}/minecraft/tags/block/mineable/shovel.json', {'values': ['amberreach:amber_sand']})
-
-items = {'ring_key': pix(key), 'sunshard': pix(shard), 'halo_blade': pix(blade), 'orbit_charm': pix(charm), 'keeper_core': pix(core)}
-for n, im in items.items():
-    save(im, f'{A}/textures/item/{n}.png')
-    parent = 'minecraft:item/handheld' if n == 'halo_blade' else 'minecraft:item/generated'
-    dump(f'{A}/models/item/{n}.json', {'parent': parent, 'textures': {'layer0': f'amberreach:item/{n}'}})
-    dump(f'{A}/items/{n}.json', {'model': {'type': 'minecraft:model', 'model': f'amberreach:item/{n}'}})
-
-def recipe(n, pattern, keys):
-    dump(f'{D}/amberreach/recipe/{n}.json', {'type': 'minecraft:crafting_shaped', 'category': 'equipment',
-         'pattern': pattern, 'key': keys, 'result': {'id': f'amberreach:{n}', 'count': 1}})
-recipe('ring_key', [' C ', 'C C', ' C '], {'C': 'minecraft:copper_ingot'})
-recipe('halo_blade', [' S ', ' S ', ' K '], {'S': 'amberreach:sunshard', 'K': 'minecraft:stick'})
-recipe('orbit_charm', [' S ', 'SKS', ' S '], {'S': 'amberreach:sunshard', 'K': 'amberreach:keeper_core'})
-for mob, item, lo, hi in (('shardling', 'sunshard', 0, 2), ('keeper', 'keeper_core', 1, 1), ('strider', 'sunshard', 0, 1)):
-    dump(f'{D}/amberreach/loot_table/entities/{mob}.json', {'type': 'minecraft:entity', 'pools': [{'rolls': 1, 'entries': [
-        {'type': 'minecraft:item', 'name': f'amberreach:{item}', 'functions': [{'function': 'minecraft:set_count',
-         'count': {'type': 'minecraft:uniform', 'min': lo, 'max': hi}}]}]}]})
-
-# Entity skins (64x64). Boxes: (u, v, w, h, d) must match the models in Java.
-def skin(name, seed, boxes, eyes, eye_col):
-    im = Image.new('RGBA', (64, 64), (0, 0, 0, 0)); r = random.Random(seed)
-    for (u, v, w, h, d, pal) in boxes:
-        faces = [(u+d, v, w, d), (u+d+w, v, w, d), (u, v+d, d, h), (u+d, v+d, w, h), (u+d+w, v+d, d, h), (u+d+w+d, v+d, w, h)]
-        for fx, fy, fw, fh in faces:
-            for x in range(fw):
-                for y in range(fh):
-                    edge = x in (0, fw-1) or y in (0, fh-1)
-                    im.putpixel((fx+x, fy+y), pal[0] if edge else r.choice(pal[1:3]))
-    for (x, y, w, h) in eyes:
-        for i in range(w):
-            for j in range(h): im.putpixel((x+i, y+j), eye_col)
-    save(im, f'{A}/textures/entity/{name}.png')
-
-# shardling: core 8x8x8 at (0,0), shards 2x6x2 at (32,0)
-skin('shardling', 7, [(0,0,8,8,8,STONE), (32,0,2,6,2,[TEAL[1], TEAL[2], TEAL[3]])], [(10,11,1,2),(13,11,1,2),(11,14,2,1)], TEAL[3])
-# keeper: torso 14x14x8, head 8x8x8, arm 5x18x5, halo bar 18x2x2
-skin('keeper', 8, [(0,0,14,14,8,STONE), (0,22,8,8,8,STONE), (44,0,5,18,5,GOLD), (0,40,18,2,2,GOLD)],
-     [(10,32,2,2),(14,32,2,2),(13,12,4,4)], TEAL[3])
-# strider: body 10x8x16, neck 4x12x4, head 6x5x7, leg 3x14x3
-skin('strider', 9, [(0,0,10,8,16,SAND), (0,24,4,12,4,SAND), (16,24,6,5,7,STONE), (42,24,3,14,3,STONE)],
-     [(16,31,1,2),(30,31,1,2)], rgb('1a0c08'))
-
-names = {'block.amberreach.ringstone': 'Ringstone', 'block.amberreach.rune_ringstone': 'Rune Ringstone',
- 'block.amberreach.amber_glass': 'Amber Glass', 'block.amberreach.sunshard_cluster': 'Sunshard Cluster',
- 'block.amberreach.amber_sand': 'Amber Sand', 'block.amberreach.amber_urn': 'Amber Urn',
- 'item.amberreach.ring_key': 'Ring Key', 'item.amberreach.sunshard': 'Sunshard', 'item.amberreach.halo_blade': 'Halo Blade',
- 'item.amberreach.orbit_charm': 'Orbit Charm', 'item.amberreach.keeper_core': 'Keeper Core',
- 'entity.amberreach.shardling': 'Shardling', 'entity.amberreach.keeper': 'Orrery Keeper', 'entity.amberreach.strider': 'Dune Strider'}
-dump(f'{A}/lang/en_us.json', names)
-
-# contact sheet for review
-tiles = [Image.open(f'{A}/textures/{k}/{n}.png').convert('RGBA') for k, n in
-         [('block', b) for b in all_blocks] + [('item', i) for i in items]]
-sheet = Image.new('RGBA', (6 * 144, 2 * 144), (60, 60, 70, 255))
-for i, t in enumerate(tiles):
-    sheet.alpha_composite(t.resize((128, 128), Image.NEAREST), ((i % 6) * 144 + 8, (i // 6) * 144 + 8))
-sheet.save('/tmp/sheet.png')
+item('tooth_sword', sword(BONE, (255, 250, 230), (170, 96, 50)))
+item('grandfather_blade', sword(GOLD, (120, 240, 255), (130, 60, 160)))
+item('tooth_spear', spear(BONE, (255, 250, 230), (170, 60, 40)))
+item('grandfather_spear', spear(GOLD, (120, 240, 255), (130, 60, 160)))
+item('worm_tooth', lambda d: d.polygon([(3, 3), (10, 3), (12, 7), (13, 13), (8, 9), (4, 7)], fill=BONE))
+item('grandfather_tooth', lambda d: (d.polygon([(2, 2), (11, 2), (13, 7), (13, 14), (7, 10), (3, 7)], fill=GOLD),
+                                     d.line([(5, 4), (11, 10)], fill=(255, 240, 180))))
+item('worm_skin', lambda d: (d.polygon([(2, 4), (7, 2), (13, 3), (14, 9), (10, 13), (3, 12)], fill=(188, 142, 88)),
+                             [d.line([(3, y), (12, y - 1)], fill=(120, 80, 50)) for y in (6, 9, 12)]))
+item('worm_bait', lambda d: (d.ellipse([3, 4, 12, 12], fill=(160, 90, 60)), d.ellipse([5, 5, 8, 8], fill=(100, 160, 60)),
+                             d.point([(10, 7), (8, 10), (11, 9)], fill=GOLD)))
+item('worm_harness', lambda d: (d.arc([2, 2, 13, 13], 180, 360, fill=(140, 74, 36), width=3),
+                                d.rectangle([2, 8, 4, 13], fill=(140, 74, 36)), d.rectangle([11, 8, 13, 13], fill=(140, 74, 36)),
+                                d.rectangle([6, 2, 9, 5], fill=IRON)))
+def thumper(metal, head):
+    def f(d):
+        d.rectangle([5, 1, 10, 3], fill=head); d.line([(7, 4), (7, 9)], fill=metal, width=2)
+        d.rectangle([4, 9, 11, 12], fill=metal); d.line([(4, 12), (2, 14)], fill=metal); d.line([(11, 12), (13, 14)], fill=metal)
+        d.rectangle([6, 10, 9, 11], fill=BLUE)
+    return f
+item('thumper', thumper(IRON, (140, 144, 152)))
+item('netherite_thumper', thumper((76, 66, 74), GOLD))
+item('dune_heart', lambda d: (d.polygon([(8, 14), (2, 7), (3, 3), (6, 2), (8, 5), (10, 2), (13, 3), (14, 7)], fill=GOLD),
+                              d.ellipse([5, 5, 10, 10], fill=BLUE), d.point([(6, 6), (7, 6)], fill=(230, 255, 255))))
+item('tremor_compass', lambda d: (d.ellipse([1, 1, 14, 14], fill=(188, 150, 90)), d.ellipse([3, 3, 12, 12], fill=(60, 40, 40)),
+                                  d.line([(7, 7), (11, 4)], fill=(230, 60, 40), width=2), d.line([(7, 8), (4, 11)], fill=BONE)))
+def bucket(d):
+    d.polygon([(3, 6), (12, 6), (11, 14), (4, 14)], fill=IRON); d.ellipse([3, 4, 12, 8], fill=BLUE)
+    d.arc([3, 0, 12, 10], 180, 360, fill=(130, 134, 142))
+item('nectar_bucket', bucket)
+for n in ('dune', 'ember', 'slate'):
+    base, light, dark = SKINS[n]
+    def pail(d, base=base, light=light, dark=dark):
+        d.polygon([(3, 8), (12, 8), (11, 14), (4, 14)], fill=IRON)
+        d.ellipse([4, 2, 11, 10], fill=base); d.ellipse([6, 3, 9, 6], fill=dark)
+        d.point([(6, 3), (9, 3), (6, 6), (9, 6)], fill=BONE); d.line([(5, 8), (10, 8)], fill=light)
+    item(f'{n}_wormling_pail', pail)

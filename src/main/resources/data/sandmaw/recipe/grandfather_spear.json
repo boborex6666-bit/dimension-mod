@@ -1,0 +1,17 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  "  E",
+  " B ",
+  "E  "
+ ],
+ "key": {
+  "E": "sandmaw:grandfather_tooth",
+  "B": "sandmaw:tooth_spear"
+ },
+ "result": {
+  "id": "sandmaw:grandfather_spear",
+  "count": 1
+ }
+}

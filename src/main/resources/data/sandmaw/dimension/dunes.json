@@ -1,0 +1,15 @@
+{
+ "type": "minecraft:overworld",
+ "generator": {
+  "type": "sandmaw:dunes",
+  "biome_source": {
+   "type": "sandmaw:dunes",
+   "biomes": [
+    "sandmaw:dune_sea",
+    "sandmaw:ember_wastes",
+    "sandmaw:bone_flats",
+    "sandmaw:oasis"
+   ]
+  }
+ }
+}

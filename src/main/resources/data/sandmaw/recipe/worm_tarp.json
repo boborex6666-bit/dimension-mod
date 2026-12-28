@@ -1,0 +1,14 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  "SSS"
+ ],
+ "key": {
+  "S": "sandmaw:worm_skin"
+ },
+ "result": {
+  "id": "sandmaw:worm_tarp",
+  "count": 6
+ }
+}

@@ -1,8 +1,9 @@
 {
+ "replace": false,
  "values": [
-  "amberreach:ringstone",
-  "amberreach:rune_ringstone",
-  "amberreach:amber_urn",
-  "amberreach:sunshard_cluster"
+  "sandmaw:dune_stone",
+  "sandmaw:temple_brick",
+  "sandmaw:temple_glyph",
+  "sandmaw:worm_bone"
  ]
 }

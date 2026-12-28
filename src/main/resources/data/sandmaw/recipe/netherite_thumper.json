@@ -1,0 +1,17 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  "NNN",
+  "NTN",
+  "NNN"
+ ],
+ "key": {
+  "N": "minecraft:netherite_ingot",
+  "T": "sandmaw:thumper"
+ },
+ "result": {
+  "id": "sandmaw:netherite_thumper",
+  "count": 1
+ }
+}

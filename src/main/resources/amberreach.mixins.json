@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "amberreach.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "mixins": ["FlatLevelSourceMixin"],
-  "injectors": { "defaultRequire": 1 }
-}

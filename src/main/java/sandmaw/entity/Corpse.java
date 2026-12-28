@@ -1,0 +1,97 @@
+package sandmaw.entity;
+
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import sandmaw.Content;
+
+/** A dead worm. Stays until every piece has been cut from it. */
+public class Corpse extends Mob {
+    private static final EntityDataAccessor<Integer> KIND =
+            SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.INT);
+    private int cuts = 10;
+
+    public Corpse(EntityType<? extends Corpse> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20).add(Attributes.KNOCKBACK_RESISTANCE, 1)
+                .add(Attributes.SCALE, 1);
+    }
+
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(KIND, 0);
+    }
+
+    public SandWorm.Kind kind() { return SandWorm.Kind.values()[entityData.get(KIND)]; }
+
+    public void setup(SandWorm.Kind kind) {
+        entityData.set(KIND, kind.ordinal());
+        cuts = kind == SandWorm.Kind.GRANDFATHER ? 30 : 10;
+        getAttribute(Attributes.SCALE).setBaseValue(kind.scale);
+        refreshDimensions();
+    }
+
+    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (source.getEntity() instanceof Player player) {
+            harvest(level, player);
+            return false;
+        }
+        return source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) && super.hurtServer(level, source, amount);
+    }
+
+    @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (level() instanceof ServerLevel level) harvest(level, player);
+        return InteractionResult.SUCCESS;
+    }
+
+    public void harvest(ServerLevel level, Player player) {
+        if (cuts <= 0) return;
+        boolean elder = kind() == SandWorm.Kind.GRANDFATHER;
+        cuts--;
+        ItemStack loot = cuts % 2 == 0 ? new ItemStack(Content.SKIN, elder ? 4 : 2)
+                : new ItemStack(elder ? Content.ELDER_TOOTH : Content.TOOTH);
+        spawnAtLocation(level, loot, getBbHeight());
+        playSound(SoundEvents.SLIME_BLOCK_BREAK, 1.5f, 0.6f);
+        level.sendParticles(ParticleTypes.CRIT, getX(), getY() + getBbHeight(), getZ(), 12, 0.6, 0.2, 0.6, 0.1);
+        player.displayClientMessage(Component.literal("Harvested. Cuts left: " + cuts), true);
+        if (cuts == 0) {
+            level.sendParticles(ParticleTypes.POOF, getX(), getY() + 1, getZ(), 60, 1.5, 0.5, 1.5, 0.05);
+            discard();
+        }
+    }
+
+    @Override public boolean removeWhenFarAway(double distance) { return false; }
+    @Override public boolean isPushable() { return false; }
+
+    @Override protected void addAdditionalSaveData(ValueOutput out) {
+        super.addAdditionalSaveData(out);
+        out.putInt("Kind", entityData.get(KIND));
+        out.putInt("Cuts", cuts);
+    }
+
+    @Override protected void readAdditionalSaveData(ValueInput in) {
+        super.readAdditionalSaveData(in);
+        setup(SandWorm.Kind.values()[in.getIntOr("Kind", 0)]);
+        cuts = in.getIntOr("Cuts", 10);
+    }
+}

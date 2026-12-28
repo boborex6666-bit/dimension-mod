@@ -1,5 +1,8 @@
 {
+ "replace": false,
  "values": [
-  "amberreach:amber_sand"
+  "sandmaw:dune_sand",
+  "sandmaw:ember_sand",
+  "sandmaw:bone_sand"
  ]
 }

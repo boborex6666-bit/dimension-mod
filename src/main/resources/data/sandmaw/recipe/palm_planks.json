@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  "sandmaw:palm_log"
+ ],
+ "result": {
+  "id": "minecraft:jungle_planks",
+  "count": 4
+ }
+}

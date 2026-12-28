@@ -9,15 +9,15 @@ FAPI=$(fetch https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven
 echo "loader=$LOADER api=$FAPI" | tee logs/versions.txt
 gradle build --no-daemon -Ploader_version="$LOADER" -Pfabric_version="$FAPI" > logs/build.log 2>&1 || { echo BUILD FAILED; exit 1; }
 mkdir -p server/mods dist
-JAR=build/libs/amberreach-2.0.0.jar
+JAR=build/libs/sandmaw-1.0.0.jar
 cp $JAR dist/ && cp $JAR server/mods/
 fetch -o server/mods/fabric-api.jar "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$FAPI/fabric-api-$FAPI.jar"
 fetch -o server/launch.jar "https://meta.fabricmc.net/v2/versions/loader/1.21.11/$LOADER/$INSTALLER/server/jar"
 cd server
 echo eula=true > eula.txt
 printf 'online-mode=false\nmax-tick-time=-1\n' > server.properties
-timeout -k 30 420 java -Xmx3G -Damberreach.test=true -jar launch.jar nogui > ../logs/with-mod.log 2>&1
-rm mods/amberreach-2.0.0.jar
+timeout -k 30 420 java -Xmx3G -Dsandmaw.test=true -jar launch.jar nogui > ../logs/with-mod.log 2>&1
+rm mods/sandmaw-1.0.0.jar
 (sleep 120; echo stop) | timeout -k 30 300 java -Xmx3G -jar launch.jar nogui > ../logs/without-mod.log 2>&1
 cd ..
 timeout -k 30 600 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClientGameTest --no-daemon \

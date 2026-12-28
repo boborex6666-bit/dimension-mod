@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "id": "amberreach",
-  "version": "2.0.0",
-  "name": "Amber Reach",
+  "id": "sandmaw",
+  "version": "1.0.0",
+  "name": "Sandmaw",
+  "description": "Giant sand worms in a desert dimension. Tame them, ride them, fight the Grandfather.",
   "environment": "*",
-  "entrypoints": { "main": ["amberreach.AmberReach"], "client": ["amberreach.client.AmberClient"] },
-  "mixins": ["amberreach.mixins.json"],
+  "entrypoints": { "main": ["sandmaw.Sandmaw"], "client": ["sandmaw.client.SandmawClient"] },
   "depends": { "fabricloader": ">=0.17", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
 }

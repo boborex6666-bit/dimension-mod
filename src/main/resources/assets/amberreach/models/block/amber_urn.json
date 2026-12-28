@@ -1,8 +1,0 @@
-{
- "parent": "minecraft:block/cube_bottom_top",
- "textures": {
-  "side": "amberreach:block/amber_urn",
-  "top": "amberreach:block/amber_urn_top",
-  "bottom": "amberreach:block/ringstone"
- }
-}
