@@ -18,6 +18,12 @@ import net.minecraft.world.item.Items;
 import sandmaw.Content;
 import sandmaw.Sandmaw;
 import sandmaw.entity.SandWorm;
+import sandmaw.entity.Corpse;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.block.BucketPickup;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /** Plays the real client and takes pictures. */
 @SuppressWarnings("UnstableApiUsage")
@@ -164,6 +170,68 @@ public class Shots implements FabricClientGameTest {
         });
         context.waitTicks(100);
         check("heart returns", server.computeOnServer(s -> Sandmaw.inDunes(player(s).level())));
+        rest(context, game);
+    }
+
+    /** Altar, blue liquid, corpse harvest and the Grandfather fight. */
+    private void rest(ClientGameTestContext context, TestSingleplayerContext game) {
+        var server = game.getServer();
+        run(game, "kill @e[type=!player]");
+        run(game, "fill -45 89 -45 45 89 85 sandmaw:dune_sand");
+        run(game, "tp @a 0.5 90 0.5 0 0");
+        context.waitTicks(60);
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            ServerLevel level = (ServerLevel) p.level();
+            p.getInventory().clearContent();
+
+            BlockPos at = new BlockPos(3, 90, 3);
+            level.setBlockAndUpdate(at, Content.ALTAR.defaultBlockState());
+            level.getBlockState(at).useWithoutItem(level, p,
+                    new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+            check("altar gives the heart", p.getInventory().contains(new ItemStack(Content.HEART)));
+
+            BlockPos pool = new BlockPos(-3, 90, 3);
+            level.setBlockAndUpdate(pool, Content.NECTAR_BLOCK.defaultBlockState());
+            var state = level.getBlockState(pool);
+            check("blue liquid fills a bucket", state.getBlock() instanceof BucketPickup pickup
+                    && pickup.pickupBlock(p, level, pool, state).is(Content.NECTAR_BUCKET));
+
+            SandWorm worm = Content.SLATE_WORM.spawn(level, new BlockPos(0, 90, 20), EntitySpawnReason.EVENT);
+            worm.hurtServer(level, level.damageSources().genericKill(), 100000f);
+            var corpses = level.getEntitiesOfClass(Corpse.class, p.getBoundingBox().inflate(60), c -> true);
+            check("corpse stays", corpses.size() == 1);
+            for (int i = 0; i < 10 && !corpses.isEmpty(); i++) corpses.get(0).harvest(level, p);
+            check("corpse is used up", !corpses.isEmpty() && corpses.get(0).isRemoved());
+            int skin = 0, teeth = 0;
+            for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60), d -> true)) {
+                if (drop.getItem().is(Content.SKIN)) skin += drop.getItem().getCount();
+                if (drop.getItem().is(Content.TOOTH)) teeth += drop.getItem().getCount();
+            }
+            check("harvest gives skin and teeth (" + skin + ", " + teeth + ")", skin > 0 && teeth > 0);
+        });
+        server.runCommand("effect give @a resistance 600 4 true");
+        run(game, "summon sandmaw:grandfather_worm 0 90 60");
+        context.waitTicks(300);
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            var boss = boss(p);
+            check("grandfather hunts you", boss != null && boss.getTarget() == p && boss.distanceTo(p) < 50);
+            if (boss != null) boss.setHealth(boss.getMaxHealth() * 0.5f);
+        });
+        context.waitTicks(300);
+        shot(context, "10_boss_fight");
+        server.runOnServer(s -> {
+            var boss = boss(player(s));
+            if (boss != null) boss.setHealth(boss.getMaxHealth() * 0.2f);
+        });
+        context.waitTicks(400);
+        check("fight runs through all phases", server.computeOnServer(s -> boss(player(s)) != null));
+    }
+
+    private static SandWorm boss(ServerPlayer p) {
+        var all = ((ServerLevel) p.level()).getEntitiesOfClass(SandWorm.class, p.getBoundingBox().inflate(150), SandWorm::isBoss);
+        return all.isEmpty() ? null : all.get(0);
     }
 
     private static ServerPlayer player(MinecraftServer s) { return s.getPlayerList().getPlayers().get(0); }

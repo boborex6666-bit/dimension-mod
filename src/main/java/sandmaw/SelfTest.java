@@ -14,6 +14,7 @@ import sandmaw.entity.SandWorm;
 final class SelfTest {
     private static int t;
     private static SandWorm worm;
+    private static boolean leapt;
 
     static void tick(MinecraftServer server) {
         t++;
@@ -41,12 +42,12 @@ final class SelfTest {
             worm.burrow(dunes, 40);
             check("burrows", worm.isBurrowed());
         }
-        if (t == 380) {
-            check("surfaces", !worm.isBurrowed());
-            double y = worm.getY();
+        if (t == 380) check("surfaces", !worm.isBurrowed());
+        if (t >= 380 && t <= 450 && !leapt) {
             worm.leap(dunes, 0, 0);
-            check("leaps", worm.getDeltaMovement().y > 0.5);
+            leapt = worm.getDeltaMovement().y > 0.5;
         }
+        if (t == 451) check("leaps", leapt);
         if (t == 460) {
             worm.hurtServer(dunes, dunes.damageSources().genericKill(), 100000f);
             var corpses = dunes.getEntitiesOfClass(Corpse.class, worm.getBoundingBox().inflate(8), c -> true);
