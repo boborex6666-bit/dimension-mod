@@ -1,0 +1,16 @@
+{
+ "block.amberreach.ringstone": "Ringstone",
+ "block.amberreach.rune_ringstone": "Rune Ringstone",
+ "block.amberreach.amber_glass": "Amber Glass",
+ "block.amberreach.sunshard_cluster": "Sunshard Cluster",
+ "block.amberreach.amber_sand": "Amber Sand",
+ "block.amberreach.amber_urn": "Amber Urn",
+ "item.amberreach.ring_key": "Ring Key",
+ "item.amberreach.sunshard": "Sunshard",
+ "item.amberreach.halo_blade": "Halo Blade",
+ "item.amberreach.orbit_charm": "Orbit Charm",
+ "item.amberreach.keeper_core": "Keeper Core",
+ "entity.amberreach.shardling": "Shardling",
+ "entity.amberreach.keeper": "Orrery Keeper",
+ "entity.amberreach.strider": "Dune Strider"
+}

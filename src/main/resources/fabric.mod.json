@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "amberreach",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "Amber Reach",
   "environment": "*",
-  "entrypoints": { "main": ["amberreach.AmberReach"] },
+  "entrypoints": { "main": ["amberreach.AmberReach"], "client": ["amberreach.client.AmberClient"] },
   "mixins": ["amberreach.mixins.json"],
   "depends": { "fabricloader": ">=0.17", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
 }

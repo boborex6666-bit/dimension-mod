@@ -15,10 +15,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,6 +36,8 @@ public class AmberReach implements ModInitializer {
     static final String DIM = "amberreach:reach";
 
     public static volatile ChunkGenerator generator;
+    static AmberReach INSTANCE;
+    private int arenaIn = -1;
     private int furnishIn = -1;
     private int releaseIn = -1;
     private final Map<UUID, Integer> travelling = new HashMap<>();
@@ -69,23 +71,20 @@ public class AmberReach implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        INSTANCE = this;
+        Content.register();
         ServerWorldEvents.LOAD.register((server, level) -> {
             if (isReach(level)) generator = level.getChunkSource().getGenerator();
         });
         ServerChunkEvents.CHUNK_GENERATE.register((level, chunk) -> {
             if (isReach(level) && chunk.getPos().x == 0 && chunk.getPos().z == -6) furnishIn = 40;
+            if (isReach(level) && chunk.getPos().x == 0 && chunk.getPos().z == -10) arenaIn = 40;
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            travelling.clear(); inside.clear(); generator = null; furnishIn = releaseIn = testTicks = -1;
+            travelling.clear(); inside.clear(); generator = null; furnishIn = arenaIn = releaseIn = testTicks = -1;
         });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
 
-        UseItemCallback.EVENT.register((player, world, hand) -> {
-            var data = player.getItemInHand(hand).get(DataComponents.CUSTOM_DATA);
-            if (data == null || !data.toString().contains("ring_key")) return InteractionResult.PASS;
-            if (player instanceof ServerPlayer p) begin(p);
-            return InteractionResult.SUCCESS;
-        });
         // No respawn points inside, so death always sends you home
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             var block = world.getBlockState(hit.getBlockPos()).getBlock();
@@ -101,12 +100,12 @@ public class AmberReach implements ModInitializer {
                 })));
     }
 
-    private void begin(ServerPlayer p) {
+    void begin(ServerPlayer p) {
         if (travelling.containsKey(p.getUUID())) return;
         travelling.put(p.getUUID(), 60);
         MinecraftServer server = ((ServerLevel) p.level()).getServer();
         if (!isReach(p.level())) {
-            run(server, "execute in " + DIM + " run forceload add -96 -160 95 63");
+            run(server, "execute in " + DIM + " run forceload add -96 -192 95 63");
         }
         as(p, "title @s times 10 40 20");
         as(p, "title @s title {text:\"The ring turns...\",color:\"gold\"}");
@@ -116,6 +115,8 @@ public class AmberReach implements ModInitializer {
     private void tick(MinecraftServer server) {
         ticks++;
         if (furnishIn > 0 && --furnishIn == 0) furnish(server, reach(server));
+        if (arenaIn > 0 && --arenaIn == 0)
+            run(server, "execute in " + DIM + " run summon amberreach:keeper 0 65 -152 {PersistenceRequired:1b}");
         if (releaseIn > 0 && --releaseIn == 0) run(server, "execute in " + DIM + " run forceload remove all");
         for (var it = travelling.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
@@ -139,6 +140,7 @@ public class AmberReach implements ModInitializer {
             inside.clear();
             inside.addAll(now);
         }
+        if (ticks % 200 == 0) spawnShardlings(server);
         if (Boolean.getBoolean("amberreach.test")) selfTest(server);
     }
 
@@ -190,18 +192,26 @@ public class AmberReach implements ModInitializer {
     private void furnish(MinecraftServer server, ServerLevel level) {
         level.setBlock(new BlockPos(0, 65, -96), Blocks.CHEST.defaultBlockState(), 2);
         String in = "execute in " + DIM + " run ";
-        run(server, in + "item replace block 0 65 -96 container.13 with minecraft:golden_boots["
-                + "minecraft:item_name=\"Ringwalker Boots\",minecraft:unbreakable={},minecraft:attribute_modifiers=["
-                + "{type:\"minecraft:jump_strength\",amount:0.3,operation:\"add_value\",slot:\"feet\",id:\"amberreach:jump\"},"
-                + "{type:\"minecraft:safe_fall_distance\",amount:16,operation:\"add_value\",slot:\"feet\",id:\"amberreach:fall\"},"
-                + "{type:\"minecraft:movement_speed\",amount:0.02,operation:\"add_value\",slot:\"feet\",id:\"amberreach:speed\"}]]");
+        run(server, in + "item replace block 0 65 -96 container.13 with amberreach:halo_blade");
         run(server, in + "item replace block 0 65 -96 container.11 with minecraft:golden_apple 3");
-        for (int x : new int[] {-8, 8}) {
-            run(server, in + "summon minecraft:husk " + x + " 65 -88 {PersistenceRequired:1b,Tags:[\"amber_guard\"],"
-                    + "CustomName:\"Ring Warden\",Health:30f,attributes:["
-                    + "{id:\"minecraft:max_health\",base:30},{id:\"minecraft:scale\",base:1.5}]}");
+        run(server, in + "item replace block 0 65 -96 container.15 with amberreach:sunshard 2");
+        for (int x : new int[] {-8, 8})
+            run(server, in + "summon amberreach:shardling " + x + " 65 -88 {PersistenceRequired:1b}");
+        for (String at : new String[] {"8 64 -14", "-22 64 -40", "26 64 8"})
+            run(server, in + "summon amberreach:strider " + at + " {PersistenceRequired:1b}");
+    }
+
+    private void spawnShardlings(MinecraftServer server) {
+        ServerLevel level = reach(server);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (level == null || p.level() != level || p.isCreative() || p.isSpectator()) continue;
+            if (level.getEntities(Content.SHARDLING, p.getBoundingBox().inflate(40), e -> true).size() >= 3) continue;
+            double a = level.getRandom().nextDouble() * Math.PI * 2;
+            int x = (int) (p.getX() + Math.cos(a) * 24), z = (int) (p.getZ() + Math.sin(a) * 24);
+            if (Math.abs(x) < 30 && Math.abs(z) < 30 || !level.hasChunk(x >> 4, z >> 4)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (y < Shape.GROUND + 8) Content.SHARDLING.spawn(level, new BlockPos(x, y, z), EntitySpawnReason.EVENT);
         }
-        run(server, in + "summon minecraft:camel 6 64 -12 {PersistenceRequired:1b,Tags:[\"amber_camel\"]}");
     }
 
     private void selfTest(MinecraftServer server) {
@@ -210,7 +220,7 @@ public class AmberReach implements ModInitializer {
         if (testTicks == 20) {
             check("dimension registered", reach(server) != null);
             long start = System.currentTimeMillis();
-            check("forceload reach", run(server, in + "run forceload add -96 -160 95 63"));
+            check("forceload reach", run(server, in + "run forceload add -96 -192 95 63"));
             LOG.info("SELFTEST arrival area generated in {} ms", System.currentTimeMillis() - start);
             for (String c : new String[] {
                     "title @s times 10 40 20",
@@ -231,9 +241,13 @@ public class AmberReach implements ModInitializer {
         if (testTicks == 400) {
             check("great ring", !reach(server).getBlockState(new BlockPos(44, 103, -96)).isAir());
             check("core", run(server, in + "if block 0 103 -96 minecraft:shroomlight"));
-            check("chest has boots", run(server, in + "if items block 0 65 -96 container.13 minecraft:golden_boots"));
-            check("guards", run(server, in + "if entity @e[tag=amber_guard]"));
-            check("camel", run(server, in + "if entity @e[tag=amber_camel]"));
+            check("chest has blade", run(server, in + "if items block 0 65 -96 container.13 amberreach:halo_blade"));
+            check("shardlings", run(server, in + "if entity @e[type=amberreach:shardling]"));
+            check("keeper", run(server, in + "if entity @e[type=amberreach:keeper]"));
+            check("striders", run(server, in + "if entity @e[type=amberreach:strider]"));
+            for (String r : new String[] {"ring_key", "halo_blade", "orbit_charm"})
+                check("recipe " + r, server.getRecipeManager().getRecipes().stream()
+                        .anyMatch(x -> x.id().toString().contains("amberreach:" + r)));
             check("dunes or rings far away", run(server, in + "run forceload add 600 600 700 700"));
             run(server, in + "run forceload remove all");
             LOG.info("SELFTEST DONE");

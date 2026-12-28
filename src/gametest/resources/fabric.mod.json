@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "amberreach-test",
+  "version": "1.0.0",
+  "entrypoints": { "fabric-client-gametest": ["amberreach.test.Shots"] }
+}

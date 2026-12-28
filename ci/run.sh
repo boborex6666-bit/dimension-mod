@@ -9,7 +9,7 @@ FAPI=$(fetch https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven
 echo "loader=$LOADER api=$FAPI" | tee logs/versions.txt
 gradle build --no-daemon -Ploader_version="$LOADER" -Pfabric_version="$FAPI" > logs/build.log 2>&1 || { echo BUILD FAILED; exit 1; }
 mkdir -p server/mods dist
-JAR=build/libs/amberreach-1.0.0.jar
+JAR=build/libs/amberreach-2.0.0.jar
 cp $JAR dist/ && cp $JAR server/mods/
 fetch -o server/mods/fabric-api.jar "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$FAPI/fabric-api-$FAPI.jar"
 fetch -o server/launch.jar "https://meta.fabricmc.net/v2/versions/loader/1.21.11/$LOADER/$INSTALLER/server/jar"
@@ -17,9 +17,14 @@ cd server
 echo eula=true > eula.txt
 printf 'online-mode=false\nmax-tick-time=-1\n' > server.properties
 timeout -k 30 420 java -Xmx3G -Damberreach.test=true -jar launch.jar nogui > ../logs/with-mod.log 2>&1
-rm mods/amberreach-1.0.0.jar
+rm mods/amberreach-2.0.0.jar
 (sleep 120; echo stop) | timeout -k 30 300 java -Xmx3G -jar launch.jar nogui > ../logs/without-mod.log 2>&1
 cd ..
+timeout -k 30 600 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClientGameTest --no-daemon \
+  -Ploader_version="$LOADER" -Pfabric_version="$FAPI" > logs/client.log 2>&1
+client=$?
+mkdir -p shots && find build -path '*screenshots*' -name '*.png' -exec cp {} shots/ \;
+echo "client=$client" | tee logs/client-result.txt
 fail=0
 grep -q 'SELFTEST DONE' logs/with-mod.log || fail=1
 grep -q 'SELFTEST FAIL' logs/with-mod.log && fail=1

@@ -1,0 +1,17 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  " S ",
+  "SKS",
+  " S "
+ ],
+ "key": {
+  "S": "amberreach:sunshard",
+  "K": "amberreach:keeper_core"
+ },
+ "result": {
+  "id": "amberreach:orbit_charm",
+  "count": 1
+ }
+}
