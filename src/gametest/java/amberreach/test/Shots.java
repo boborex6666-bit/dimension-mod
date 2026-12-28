@@ -11,12 +11,13 @@ public class Shots implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             var server = game.getServer();
+            context.runOnClient(mc -> mc.options.renderDistance().set(12));
             server.runCommand("gamemode creative @a");
             server.runCommand("time set noon");
             server.runCommand("give @a amberreach:ring_key");
             context.waitTicks(10);
             context.getInput().pressMouse(1);          // really use the key
-            context.waitTicks(200);
+            context.waitTicks(400);
             shot(context, game, "01_arrival");
             look(context, game, "-18 72 -8 facing -40 70 -28", "02_shrine");
             look(context, game, "18 80 -28 facing 42 82 -52", "03_spire");
@@ -41,6 +42,24 @@ public class Shots implements FabricClientGameTest {
             server.runCommand("execute in amberreach:reach run setblock 100 89 100 minecraft:barrier");
             context.waitTicks(40);
             shot(context, game, "07_blocks_items");
+
+            // really use the blade and the charm, in survival, to catch crashes
+            server.runCommand("execute in amberreach:reach run tp @a 0.5 64 0.5 180 0");
+            server.runCommand("clear @a");
+            server.runCommand("gamemode survival @a");
+            for (String item : new String[] {"halo_blade", "orbit_charm"}) {
+                server.runCommand("item replace entity @a weapon.mainhand with amberreach:" + item);
+                context.waitTicks(20);
+                context.getInput().pressMouse(1);
+                context.waitTicks(10);
+                context.takeScreenshot("08_used_" + item);
+                context.waitTicks(100);
+            }
+            server.runCommand("item replace entity @a weapon.mainhand with amberreach:ring_key");
+            context.waitTicks(20);
+            context.getInput().pressMouse(1);
+            context.waitTicks(200);
+            shot(context, game, "09_back_home");
         }
     }
 

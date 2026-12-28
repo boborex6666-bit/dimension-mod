@@ -240,7 +240,7 @@ public class AmberReach implements ModInitializer {
         }
         if (testTicks == 400) {
             check("great ring", !reach(server).getBlockState(new BlockPos(44, 103, -96)).isAir());
-            check("core", run(server, in + "if block 0 103 -96 minecraft:shroomlight"));
+            check("core", run(server, in + "if block 0 103 -96 amberreach:rune_ringstone"));
             check("chest has blade", run(server, in + "if items block 0 65 -96 container.13 amberreach:halo_blade"));
             check("shardlings", run(server, in + "if entity @e[type=amberreach:shardling]"));
             check("keeper", run(server, in + "if entity @e[type=amberreach:keeper]"));

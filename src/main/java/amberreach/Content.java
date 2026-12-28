@@ -59,7 +59,7 @@ public final class Content {
         RUNE = block("rune_ringstone", stone().lightLevel(s -> 12));
         GLASS = block("amber_glass", BlockBehaviour.Properties.of().strength(0.4f).sound(SoundType.GLASS)
                 .noOcclusion().lightLevel(s -> 10));
-        SHARDS = block("sunshard_cluster", stone().lightLevel(s -> 9).sound(SoundType.AMETHYST));
+        SHARDS = block("sunshard_cluster", stone().lightLevel(s -> 9).sound(SoundType.AMETHYST).noCollision().noOcclusion());
         SAND = block("amber_sand", BlockBehaviour.Properties.of().strength(0.5f).sound(SoundType.SAND));
         URN = block("amber_urn", stone().strength(0.6f));
 

@@ -49,8 +49,8 @@ def glass():
     return im
 
 def shard_block():
-    im = noise(SAND, 5)
-    for cx, top, h in ((4, 4, 9), (10, 2, 12), (13, 8, 6), (7, 9, 5)):
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    for cx, top, h in ((4, 6, 10), (9, 1, 15), (13, 8, 8), (7, 10, 6)):
         for y in range(top, top + h):
             half = min(2, (y - top) // 2 + 0)
             for x in range(cx - half, cx + half + 1):
@@ -100,7 +100,7 @@ def key(x, y):
 
 def shard(x, y):
     d = abs((x - y) - 0) ; s = x + y
-    half = 3.5 - abs(s - 15) / 4
+    half = 4 - abs(s - 15) / 2.2
     u = x - (15 - y)
     if abs(u) <= half and 2 <= y <= 14: return TEAL[3 if u < -1 else 2 if u <= 0 else 1]
     if abs(u) <= half + 1 and 1 <= y <= 15: return TEAL[0]
@@ -131,7 +131,8 @@ blocks = {'ringstone': ringstone(), 'rune_ringstone': rune(), 'amber_glass': gla
           'sunshard_cluster': shard_block(), 'amber_sand': noise(SAND, 2)}
 for n, im in blocks.items():
     save(im, f'{A}/textures/block/{n}.png')
-    dump(f'{A}/models/block/{n}.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': f'amberreach:block/{n}'}})
+    kind, slot = ('cross', 'cross') if n == 'sunshard_cluster' else ('cube_all', 'all')
+    dump(f'{A}/models/block/{n}.json', {'parent': f'minecraft:block/{kind}', 'textures': {slot: f'amberreach:block/{n}'}})
 save(urn(False), f'{A}/textures/block/amber_urn.png'); save(urn(True), f'{A}/textures/block/amber_urn_top.png')
 dump(f'{A}/models/block/amber_urn.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {
     'side': 'amberreach:block/amber_urn', 'top': 'amberreach:block/amber_urn_top', 'bottom': 'amberreach:block/ringstone'}})
@@ -186,7 +187,7 @@ def skin(name, seed, boxes, eyes, eye_col):
     save(im, f'{A}/textures/entity/{name}.png')
 
 # shardling: core 8x8x8 at (0,0), shards 2x6x2 at (32,0)
-skin('shardling', 7, [(0,0,8,8,8,STONE), (32,0,2,6,2,TEAL)], [(10,11,1,2),(13,11,1,2),(11,14,2,1)], TEAL[3])
+skin('shardling', 7, [(0,0,8,8,8,STONE), (32,0,2,6,2,[TEAL[1], TEAL[2], TEAL[3]])], [(10,11,1,2),(13,11,1,2),(11,14,2,1)], TEAL[3])
 # keeper: torso 14x14x8, head 8x8x8, arm 5x18x5, halo bar 18x2x2
 skin('keeper', 8, [(0,0,14,14,8,STONE), (0,22,8,8,8,STONE), (44,0,5,18,5,GOLD), (0,40,18,2,2,GOLD)],
      [(10,32,2,2),(14,32,2,2),(13,12,4,4)], TEAL[3])

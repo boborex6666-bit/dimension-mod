@@ -17,6 +17,7 @@ public class AmberClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BlockRenderLayerMap.putBlock(Content.GLASS, ChunkSectionLayer.TRANSLUCENT);
+        BlockRenderLayerMap.putBlock(Content.SHARDS, ChunkSectionLayer.CUTOUT);
         EntityModelLayerRegistry.registerModelLayer(layer("shardling"), Models::shardling);
         EntityModelLayerRegistry.registerModelLayer(layer("keeper"), Models::keeper);
         EntityModelLayerRegistry.registerModelLayer(layer("strider"), Models::strider);
