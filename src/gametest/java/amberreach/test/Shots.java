@@ -11,7 +11,7 @@ public class Shots implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             var server = game.getServer();
-            context.runOnClient(mc -> mc.options.renderDistance().set(12));
+            context.runOnClient(mc -> mc.options.renderDistance().set(8));
             server.runCommand("gamemode creative @a");
             server.runCommand("time set noon");
             server.runCommand("give @a amberreach:ring_key");
