@@ -73,7 +73,7 @@ public final class Content {
     private static EntityType<SandWorm> worm(String name, SandWorm.Kind kind) {
         EntityType<SandWorm> type = entity(name, EntityType.Builder
                 .<SandWorm>of((t, level) -> new SandWorm(t, level, kind), MobCategory.CREATURE)
-                .sized(3f, 2.8f).clientTrackingRange(12).fireImmune());
+                .sized(kind == SandWorm.Kind.GRANDFATHER ? 1.8f : 3f, kind == SandWorm.Kind.GRANDFATHER ? 2f : 2.8f).clientTrackingRange(12).fireImmune());
         FabricDefaultAttributeRegistry.register(type, SandWorm.attributes(kind));
         return type;
     }

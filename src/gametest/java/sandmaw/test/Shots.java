@@ -3,6 +3,21 @@ package sandmaw.test;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import java.util.List;
+import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import sandmaw.Content;
+import sandmaw.Sandmaw;
+import sandmaw.entity.SandWorm;
 
 /** Plays the real client and takes pictures. */
 @SuppressWarnings("UnstableApiUsage")
@@ -27,16 +42,16 @@ public class Shots implements FabricClientGameTest {
             context.waitTicks(100);
             run(game, "fill -45 89 -5 45 89 85 sandmaw:dune_sand");
             run(game, "tp @a 0.5 101 -12.5 0 10");
-            run(game, "summon sandmaw:dune_worm -18 90 30 {NoAI:1b,Rotation:[145f,0f]}");
-            run(game, "summon sandmaw:ember_worm 0 90 24 {NoAI:1b,Rotation:[180f,0f]}");
-            run(game, "summon sandmaw:slate_worm 20 90 32 {NoAI:1b,Rotation:[215f,0f]}");
+            run(game, "summon sandmaw:dune_worm -14 90 36 {NoAI:1b,Rotation:[100f,0f]}");
+            run(game, "summon sandmaw:ember_worm 6 90 22 {NoAI:1b,Rotation:[100f,0f]}");
+            run(game, "summon sandmaw:slate_worm 24 90 56 {NoAI:1b,Rotation:[100f,0f]}");
             context.waitTicks(100);
             shot(context, "03_worms");
             run(game, "kill @e[type=!player]");
             context.waitTicks(40);
             run(game, "kill @e[type=item]");
             run(game, "tp @a 0.5 108 -20.5 0 8");
-            run(game, "summon sandmaw:grandfather_worm 0 90 50 {NoAI:1b,Rotation:[145f,0f]}");
+            run(game, "summon sandmaw:grandfather_worm 0 90 55 {NoAI:1b,Rotation:[115f,0f]}");
             context.waitTicks(100);
             shot(context, "04_grandfather_and_corpses");
 
@@ -47,26 +62,122 @@ public class Shots implements FabricClientGameTest {
             context.waitTicks(20);
             shot(context, "05_items");
 
-            run(game, "kill @e[type=!player]");
-            server.runCommand("clear @a");
-            server.runCommand("execute in minecraft:overworld run tp @a 0 200 0");
+            play(context, game);
+
+            server.runCommand("execute in minecraft:overworld run tp @a 0 40 0");
+            server.runCommand("execute in minecraft:overworld run forceload add -64 -64 63 63");
             context.waitTicks(100);
-            server.runCommand("execute in minecraft:overworld as @p at @s run locate structure sandmaw:worm_temple");
-            server.runOnServer(s -> {
-                var level = s.overworld();
-                var at = level.findNearestMapStructure(net.minecraft.tags.TagKey.create(
-                        net.minecraft.core.registries.Registries.STRUCTURE, sandmaw.Sandmaw.id("temple")),
-                        net.minecraft.core.BlockPos.ZERO, 100, false);
-                var player = s.getPlayerList().getPlayers().get(0);
-                level.getChunk(at.getX() >> 4, at.getZ() >> 4);
-                int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, at.getX(), at.getZ() + 70);
-                player.teleportTo(level, at.getX(), Math.max(y, 90) + 25, at.getZ() + 75, java.util.Set.of(), 180, 20, true);
-                player.getAbilities().flying = true;
-                player.onUpdateAbilities();
-            });
-            context.waitTicks(400);
-            shot(context, "06_temple");
+            server.runCommand("execute in minecraft:overworld run place structure sandmaw:worm_temple 0 -60 0");
+            server.runCommand("gamemode spectator @a");
+            server.runCommand("execute in minecraft:overworld run tp @a 0 -10 85 180 18");
+            context.waitTicks(200);
+            shot(context, "08_temple");
+            server.runCommand("execute in minecraft:overworld run tp @a 0.5 -57 14.5 180 15");
+            context.waitTicks(100);
+            shot(context, "09_temple_hall");
         }
+    }
+
+    /** Plays through taming, riding, the thumper, breeding, the pail and the Dune Heart. */
+    private void play(ClientGameTestContext context, TestSingleplayerContext game) {
+        var server = game.getServer();
+        run(game, "kill @e[type=!player]");
+        server.runCommand("clear @a");
+        server.runCommand("gamemode survival @a");
+        server.runCommand("effect give @a resistance 600 4 true");
+        run(game, "fill -45 89 -45 45 89 85 sandmaw:dune_sand");
+        run(game, "tp @a 0.5 90 0.5 0 0");
+        context.waitTicks(60);
+
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            ServerLevel level = (ServerLevel) p.level();
+            SandWorm worm = Content.DUNE_WORM.spawn(level, new BlockPos(0, 90, 7), EntitySpawnReason.EVENT);
+            check("too strong to tame", use(p, worm, Content.BAIT) && !worm.isTamed());
+            worm.hurtServer(level, level.damageSources().playerAttack(p), 330f);
+            check("tires when wounded", worm.isExhausted());
+            use(p, worm, Content.BAIT);
+            check("tamed", worm.isTamed());
+            use(p, worm, Content.HARNESS);
+            check("harnessed", worm.isHarnessed());
+            use(p, worm, Items.AIR);
+            check("riding", p.getVehicle() == worm);
+        });
+        context.waitTicks(20);
+        double[] from = server.computeOnServer(s -> at(player(s)));
+        context.getInput().holdKeyFor(o -> o.keyUp, 30);
+        context.waitTicks(10);
+        double[] to = server.computeOnServer(s -> at(player(s)));
+        check("steers forward", Math.hypot(to[0] - from[0], to[2] - from[2]) > 6);
+        context.getInput().holdKeyFor(o -> o.keyJump, 8);
+        check("leaps with jump", server.computeOnServer(s -> player(s).getY()) > to[1] + 2);
+        context.waitTicks(80);
+        context.getInput().holdKeyFor(o -> o.keySprint, 8);
+        check("burrows with sprint", server.computeOnServer(s -> player(s).getVehicle() instanceof SandWorm w && w.isBurrowed()));
+        context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        context.waitTicks(20);
+        shot(context, "06_burrowing_ride");
+        context.waitTicks(100);
+        shot(context, "07_riding");
+        context.getInput().holdKeyFor(o -> o.keyShift, 10);
+        context.waitTicks(20);
+        check("dismounts", server.computeOnServer(s -> player(s).getVehicle() == null));
+        context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            SandWorm worm = worms(p, false).get(0);
+            worm.teleportTo(p.getX() + 30, p.getY(), p.getZ());
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.THUMPER));
+            p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND);
+            check("thumper menu opens", p.containerMenu != p.inventoryMenu);
+            p.containerMenu.clicked(0, 0, ClickType.PICKUP, p);
+            check("thumper summons", worm.distanceTo(p) < 16);
+
+            SandWorm mate = Content.EMBER_WORM.spawn((ServerLevel) p.level(), worm.blockPosition(), EntitySpawnReason.EVENT);
+            mate.tame(p);
+            use(p, worm, Content.NECTAR_BUCKET);
+            use(p, mate, Content.NECTAR_BUCKET);
+        });
+        context.waitTicks(20);
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            var babies = worms(p, true);
+            check("breeding makes a baby", babies.size() == 1 && babies.get(0).isTamed());
+            if (!babies.isEmpty()) {
+                use(p, babies.get(0), Items.BUCKET);
+                check("baby goes in a pail", p.getMainHandItem().is(Content.DUNE_PAIL) || p.getMainHandItem().is(Content.EMBER_PAIL));
+            }
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.HEART));
+            p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND);
+        });
+        context.waitTicks(100);
+        check("heart leaves the dunes", server.computeOnServer(s -> !Sandmaw.inDunes(player(s).level())));
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            p.getCooldowns().removeCooldown(p.getCooldowns().getCooldownGroup(p.getMainHandItem()));
+            p.getMainHandItem().use(p.level(), p, InteractionHand.MAIN_HAND);
+        });
+        context.waitTicks(100);
+        check("heart returns", server.computeOnServer(s -> Sandmaw.inDunes(player(s).level())));
+    }
+
+    private static ServerPlayer player(MinecraftServer s) { return s.getPlayerList().getPlayers().get(0); }
+    private static double[] at(ServerPlayer p) { return new double[] {p.getX(), p.getY(), p.getZ()}; }
+
+    private static boolean use(ServerPlayer p, SandWorm worm, Item item) {
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+        p.interactOn(worm, InteractionHand.MAIN_HAND);
+        return true;
+    }
+
+    private static List<SandWorm> worms(ServerPlayer p, boolean baby) {
+        return ((ServerLevel) p.level()).getEntitiesOfClass(SandWorm.class, p.getBoundingBox().inflate(120),
+                w -> w.isAlive() && w.isBaby() == baby);
+    }
+
+    private static void check(String name, boolean ok) {
+        Sandmaw.LOG.info("SELFTEST " + (ok ? "PASS " : "FAIL ") + name);
     }
 
     private void run(TestSingleplayerContext game, String command) {

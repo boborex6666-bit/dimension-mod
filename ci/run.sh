@@ -26,6 +26,8 @@ client=$?
 mkdir -p shots && find build -path '*screenshots*' -name '*.png' -exec cp {} shots/ \;
 echo "client=$client" | tee logs/client-result.txt
 fail=0
+[ $client = 0 ] || fail=1
+grep -q 'SELFTEST FAIL' logs/client.log && fail=1
 grep -q 'SELFTEST DONE' logs/with-mod.log || fail=1
 grep -q 'SELFTEST FAIL' logs/with-mod.log && fail=1
 grep -qE '/ERROR\]|Command failed|Exception' logs/with-mod.log && fail=1

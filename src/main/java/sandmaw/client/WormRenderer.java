@@ -26,7 +26,7 @@ public class WormRenderer<T extends Mob> extends MobRenderer<T, WormState, WormM
         state.sink = 0;
         state.corpse = state.exhausted = state.harness = false;
         if (entity instanceof SandWorm worm) {
-            state.sink = worm.isBurrowed() ? 40 : 0;
+            state.sink = worm.isBurrowed() ? 30 : 0;
             state.exhausted = worm.isExhausted();
             state.harness = worm.isHarnessed();
         } else if (entity instanceof Corpse corpse) {

@@ -301,7 +301,6 @@ public class SandWorm extends PathfinderMob {
         double x = (-Math.sin(r) * forward + Math.cos(r) * side) * speed;
         double z = (Math.cos(r) * forward + Math.sin(r) * side) * speed;
         setDeltaMovement(x, getDeltaMovement().y, z);
-        hurtMarked = true;
         if (in.jump()) leap(level, x * 1.5, z * 1.5);
         if (in.sprint() && burrowRest == 0 && !isBurrowed()) burrow(level, 100);
     }
@@ -476,7 +475,7 @@ public class SandWorm extends PathfinderMob {
     }
 
     @Override protected void positionRider(Entity passenger, Entity.MoveFunction move) {
-        double top = (isBurrowed() ? 1.0 : 3.45) * getScale();
+        double top = (isBurrowed() ? 1.0 : 2.85) * getScale();
         move.accept(passenger, getX(), getY() + top, getZ());
     }
 

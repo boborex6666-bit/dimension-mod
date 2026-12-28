@@ -69,13 +69,13 @@ public class WormModel extends EntityModel<WormState> {
         float t = s.corpse ? 0 : s.ageInTicks * 0.06f + s.walkAnimationPos * 0.25f;
         harness.visible = s.harness;
         // the body lies on the ground and the head rears up slightly
-        float headY = s.corpse || s.exhausted ? 4 : -8 + (float) Math.sin(t) * 2;
+        float headY = s.corpse || s.exhausted ? 4 : 2 + (float) Math.sin(t);
         head.y = headY + s.sink;
         head.xRot = s.corpse ? 0 : s.xRot * (float) Math.PI / 720;
-        body[0].y = (headY + 4) / 2 + 2 + s.sink;
+        body[0].y = 4 + s.sink;
         for (int i = 0; i < SEGMENTS; i++) {
             body[i].yRot = s.corpse ? 0.08f : (float) Math.sin(t - i * 0.9f) * 0.17f;
-            if (i > 0) body[i].y = i < 4 ? 1.8f : 1.3f;
+            if (i > 0) body[i].y = 1.5f;
         }
         float open = s.corpse ? 0.7f : 0.32f + (float) Math.sin(t * 1.7f) * 0.2f;
         jaws[0].xRot = -open;
