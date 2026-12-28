@@ -11,7 +11,7 @@ public class Shots implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             var server = game.getServer();
-            context.runOnClient(mc -> mc.options.renderDistance().set(7));
+            context.runOnClient(mc -> mc.options.renderDistance().set(8));
             server.runCommand("gamemode creative @a");
             server.runCommand("time set noon");
             server.runCommand("give @a amberreach:ring_key");
@@ -70,7 +70,7 @@ public class Shots implements FabricClientGameTest {
     }
 
     private void shot(ClientGameTestContext context, TestSingleplayerContext game, String name) {
-        game.getClientWorld().waitForChunksRender(6000);
+        context.waitTicks(160);
         context.takeScreenshot(name);
     }
 }
