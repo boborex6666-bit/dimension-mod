@@ -199,7 +199,7 @@ public class Shots implements FabricClientGameTest {
 
             SandWorm worm = Content.SLATE_WORM.spawn(level, new BlockPos(0, 90, 20), EntitySpawnReason.EVENT);
             worm.hurtServer(level, level.damageSources().genericKill(), 100000f);
-            var corpses = level.getEntitiesOfClass(Corpse.class, p.getBoundingBox().inflate(60), c -> true);
+            var corpses = level.getEntitiesOfClass(Corpse.class, worm.getBoundingBox().inflate(2), c -> c.kind() == SandWorm.Kind.SLATE);
             check("corpse stays", corpses.size() == 1);
             for (int i = 0; i < 10 && !corpses.isEmpty(); i++) corpses.get(0).harvest(level, p);
             check("corpse is used up", !corpses.isEmpty() && corpses.get(0).isRemoved());
