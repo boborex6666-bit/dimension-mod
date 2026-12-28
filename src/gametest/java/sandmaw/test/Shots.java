@@ -94,7 +94,7 @@ public class Shots implements FabricClientGameTest {
             ServerLevel level = (ServerLevel) p.level();
             SandWorm worm = Content.DUNE_WORM.spawn(level, new BlockPos(0, 90, 7), EntitySpawnReason.EVENT);
             check("too strong to tame", use(p, worm, Content.BAIT) && !worm.isTamed());
-            worm.hurtServer(level, level.damageSources().playerAttack(p), 330f);
+            worm.hurtServer(level, level.damageSources().playerAttack(p), 240f);
             check("tires when wounded", worm.isExhausted());
             use(p, worm, Content.BAIT);
             check("tamed", worm.isTamed());
