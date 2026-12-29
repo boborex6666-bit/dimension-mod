@@ -1,6 +1,1 @@
-{
- "replace": false,
- "values": [
-  "sandmaw:palm_log"
- ]
-}
+{"replace":false,"values":["sandmaw:palm_log","sandmaw:palm_planks","sandmaw:palm_stairs","sandmaw:palm_slab","sandmaw:tarp_pole"]}

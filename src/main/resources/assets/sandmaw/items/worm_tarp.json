@@ -1,6 +1,1 @@
-{
- "model": {
-  "type": "minecraft:model",
-  "model": "sandmaw:block/worm_tarp"
- }
-}
+{"model":{"type":"minecraft:model","model":"sandmaw:block/worm_tarp"}}

@@ -1,7 +1,1 @@
-{
- "variants": {
-  "": {
-   "model": "sandmaw:block/palm_leaves"
-  }
- }
-}
+{"variants":{"":{"model":"sandmaw:block/palm_leaves"}}}

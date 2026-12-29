@@ -1,6 +1,1 @@
-{
- "model": {
-  "type": "minecraft:model",
-  "model": "sandmaw:item/grandfather_blade"
- }
-}
+{"model":{"type":"minecraft:model","model":"sandmaw:item/grandfather_blade"}}

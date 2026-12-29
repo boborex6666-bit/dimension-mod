@@ -1,9 +1,1 @@
-{
- "replace": false,
- "values": [
-  "sandmaw:dune_stone",
-  "sandmaw:temple_brick",
-  "sandmaw:temple_glyph",
-  "sandmaw:worm_bone"
- ]
-}
+{"replace":false,"values":["sandmaw:dune_stone","sandmaw:smooth_dune_stone","sandmaw:dune_bricks","sandmaw:carved_dune_stone","sandmaw:dune_pillar","sandmaw:dune_brick_wall","sandmaw:ember_stone","sandmaw:ember_bricks","sandmaw:bone_bricks","sandmaw:worm_bone","sandmaw:temple_brick","sandmaw:temple_glyph","sandmaw:lure_thumper","sandmaw:dune_brick_stairs","sandmaw:dune_brick_slab","sandmaw:ember_brick_stairs","sandmaw:ember_brick_slab","sandmaw:bone_brick_stairs","sandmaw:bone_brick_slab"]}

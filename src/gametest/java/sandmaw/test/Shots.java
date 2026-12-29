@@ -4,6 +4,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.Heightmap;
+import sandmaw.Decor;
+import sandmaw.entity.WormPart;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -72,6 +81,7 @@ public class Shots implements FabricClientGameTest {
             shot(context, "05_items");
 
             play(context, game);
+            extras(context, game);
 
             server.runCommand("execute in minecraft:overworld run tp @a 0 40 0");
             server.runCommand("execute in minecraft:overworld run forceload add -64 -64 63 63");
@@ -227,6 +237,242 @@ public class Shots implements FabricClientGameTest {
         });
         context.waitTicks(400);
         check("fight runs through all phases", server.computeOnServer(s -> boss(player(s)) != null));
+    }
+
+    /** Hitboxes, tiredness, bait growth, spawn eggs, tarps, blocks, armour, creative tab and biomes. */
+    private void extras(ClientGameTestContext context, TestSingleplayerContext game) {
+        var server = game.getServer();
+        server.runCommand("gamemode survival @a");
+        server.runCommand("effect give @a resistance 9999 4 true");
+        clean(context, game);
+        server.runOnServer(s -> player(s).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.TOOTH_SWORD)));
+
+        // every part of the body can be hit
+        run(game, "summon sandmaw:dune_worm 0.5 90 30.5 {NoAI:1b,Rotation:[0f,0f]}");
+        context.waitTicks(40);
+        hit(context, game, 0, false, "dune head");
+        hit(context, game, 1, true, "dune jaws");
+        hit(context, game, 6, false, "dune middle");
+        hit(context, game, 11, false, "dune tail");
+        clean(context, game);
+        run(game, "summon sandmaw:grandfather_worm 0.5 90 40.5 {NoAI:1b,Rotation:[0f,0f]}");
+        context.waitTicks(40);
+        hit(context, game, 0, false, "grandfather head");
+        hit(context, game, 7, false, "grandfather middle");
+
+        // a fighting worm runs out of breath
+        clean(context, game);
+        run(game, "summon sandmaw:dune_worm 0.5 90 16.5");
+        boolean tired = false;
+        for (int i = 0; i < 90 && !tired; i++) {
+            context.waitTicks(10);
+            tired = server.computeOnServer(s -> worm(s) != null && worm(s).isWinded());
+        }
+        check("a fighting worm gets winded", tired);
+        server.runCommand("gamemode spectator @a");
+        server.runOnServer(s -> {
+            SandWorm worm = worm(s);
+            if (worm == null) return;
+            player(s).teleportTo(worm.getX() + 14, worm.getY() + 6, worm.getZ() + 8);
+        });
+        server.runOnServer(s -> {
+            SandWorm worm = worm(s);
+            ServerPlayer p = player(s);
+            if (worm != null) lookFrom(game, p.getX(), p.getY(), p.getZ(), worm.getX(), worm.getY() + 2, worm.getZ());
+        });
+        context.waitTicks(40);
+        context.takeScreenshot("11_winded");
+        context.waitTicks(160);
+        check("the worm gets its breath back", server.computeOnServer(s -> worm(s) != null && !worm(s).isWinded()));
+
+        // bait grows a tamed baby; eggs hatch every kind
+        server.runCommand("gamemode survival @a");
+        clean(context, game);
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            ServerLevel level = (ServerLevel) p.level();
+            SandWorm baby = Content.DUNE_WORM.spawn(level, new BlockPos(0, 90, 6), EntitySpawnReason.EVENT);
+            baby.setBaby(true);
+            use(p, baby, Content.BAIT);
+            check("bait tames a wild baby without growing it", baby.isTamed() && baby.isBaby() && baby.meals() == 0);
+            for (int i = 0; i < 4; i++) use(p, baby, Content.BAIT);
+            check("four meals, still a baby", baby.isBaby() && baby.meals() == 4);
+            use(p, baby, Content.BAIT);
+            check("fifth meal grows it up", !baby.isBaby() && baby.getMaxHealth() > 100);
+        });
+        clean(context, game);
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            ServerLevel level = (ServerLevel) p.level();
+            BlockPos floor = new BlockPos(0, 89, 20);
+            for (Item egg : new Item[] {Content.DUNE_EGG, Content.EMBER_EGG, Content.SLATE_EGG, Content.GRANDFATHER_EGG}) {
+                int before = level.getEntitiesOfClass(SandWorm.class, p.getBoundingBox().inflate(100), w -> w.isAlive()).size();
+                p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(egg));
+                p.getMainHandItem().useOn(new UseOnContext(p, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false)));
+                int after = level.getEntitiesOfClass(SandWorm.class, p.getBoundingBox().inflate(100), w -> w.isAlive()).size();
+                check("egg " + BuiltInRegistries.ITEM.getKey(egg).getPath(), after == before + 1);
+            }
+        });
+        server.runCommand("gamemode spectator @a");
+        clean(context, game);
+
+        // cloth: a canopy on four poles, and one sheet with nothing under it
+        server.runOnServer(s -> {
+            ServerLevel level = (ServerLevel) player(s).level();
+            for (int x : new int[] {-4, 2}) for (int z : new int[] {12, 18}) for (int y = 90; y <= 92; y++)
+                level.setBlockAndUpdate(new BlockPos(x, y, z), Content.TARP_POLE.defaultBlockState());
+            for (int x = -4; x <= 2; x++) for (int z = 12; z <= 18; z++) {
+                if ((x == -4 || x == 2) && (z == 12 || z == 18)) continue;
+                level.setBlockAndUpdate(new BlockPos(x, 92, z), Content.TARP.defaultBlockState());
+            }
+            level.setBlockAndUpdate(new BlockPos(8, 95, 15), Content.TARP.defaultBlockState());
+        });
+        context.waitTicks(100);
+        server.runOnServer(s -> {
+            ServerLevel level = (ServerLevel) player(s).level();
+            var middle = level.getBlockState(new BlockPos(-1, 92, 15));
+            check("tarp sags in the middle " + middle, middle.is(Content.TARP) && middle.getValue(Decor.Tarp.NW) >= 2);
+            check("unsupported tarp falls", level.getBlockState(new BlockPos(8, 95, 15)).isAir()
+                    && level.getBlockState(new BlockPos(8, 90, 15)).is(Content.TARP));
+        });
+        run(game, "tp @a 7.5 95 6.5 40 20");
+        context.waitTicks(40);
+        context.takeScreenshot("12_tarps");
+        server.runCommand("gamemode survival @a");
+        run(game, "tp @a -0.5 97 15.5 0 40");
+        context.waitTicks(100);
+        check("tarp holds you", server.computeOnServer(s -> player(s).getY() > 91.5));
+
+        // every block
+        server.runCommand("gamemode spectator @a");
+        clean(context, game);
+        server.runOnServer(s -> {
+            ServerLevel level = (ServerLevel) player(s).level();
+            int i = 0;
+            for (Block block : BuiltInRegistries.BLOCK) {
+                var id = BuiltInRegistries.BLOCK.getKey(block);
+                if (!id.getNamespace().equals("sandmaw") || block == Content.NECTAR_BLOCK) continue;
+                level.setBlockAndUpdate(new BlockPos(7 - i % 8 * 2, 90, 6 + i / 8 * 3), block.defaultBlockState());
+                i++;
+            }
+        });
+        run(game, "tp @a 0.5 101 -3.5 0 40");
+        context.waitTicks(60);
+        context.takeScreenshot("13_blocks");
+
+        // armour
+        server.runCommand("gamemode creative @a");
+        clean(context, game);
+        server.runCommand("clear @a");
+        server.runCommand("item replace entity @a armor.head with sandmaw:wormhide_hood");
+        server.runCommand("item replace entity @a armor.chest with sandmaw:wormhide_coat");
+        server.runCommand("item replace entity @a armor.legs with sandmaw:wormhide_leggings");
+        server.runCommand("item replace entity @a armor.feet with sandmaw:wormhide_boots");
+        server.runCommand("item replace entity @a weapon.mainhand with sandmaw:tooth_axe");
+        context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        context.waitTicks(40);
+        context.takeScreenshot("14_armour");
+        context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+
+        // the creative tab
+        context.getInput().pressKey(o -> o.keyInventory);
+        context.waitTicks(20);
+        check("creative tab opens", context.computeOnClient(mc -> {
+            var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(Sandmaw.id("all"));
+            if (mc.screen == null) return false;
+            for (var method : mc.screen.getClass().getMethods()) {
+                if (!method.getName().equals("setSelectedItemGroup")) continue;
+                try {
+                    method.invoke(mc.screen, tab);
+                    return tab.getDisplayItems().size() > 60;
+                } catch (ReflectiveOperationException e) {
+                    Sandmaw.LOG.info("creative tab: " + e);
+                }
+            }
+            return false;
+        }));
+        context.waitTicks(20);
+        context.takeScreenshot("15_creative_tab");
+        context.runOnClient(mc -> mc.setScreen(null));
+
+        // the biomes
+        server.runCommand("gamemode spectator @a");
+        String[] biomes = {"dune_sea", "ember_wastes", "bone_flats"};
+        for (int i = 0; i < biomes.length; i++) {
+            String biome = biomes[i];
+            int[] at = server.computeOnServer(s -> find(s.getLevel(Sandmaw.DUNES), biome));
+            check("finds " + biome, at != null);
+            if (at == null) continue;
+            run(game, "tp @a " + at[0] + " " + (at[1] + 16) + " " + at[2] + " 30 18");
+            context.waitTicks(260);
+            context.takeScreenshot((16 + i) + "_" + biome);
+        }
+    }
+
+    /** A spot well inside a biome, with its ground height. */
+    private static int[] find(ServerLevel level, String name) {
+        for (int ring = 1; ring < 60; ring++) for (int a = 0; a < ring * 6; a++) {
+            double angle = a * Math.PI * 2 / (ring * 6);
+            int x = (int) (Math.cos(angle) * ring * 64), z = (int) (Math.sin(angle) * ring * 64);
+            boolean inside = true;
+            for (int[] d : new int[][] {{0, 0}, {48, 0}, {-48, 0}, {0, 48}, {0, -48}}) {
+                var key = level.getBiome(new BlockPos(x + d[0], 70, z + d[1])).unwrapKey();
+                inside &= key.isPresent() && key.get().identifier().equals(Sandmaw.id(name));
+            }
+            if (!inside) continue;
+            level.getChunk(x >> 4, z >> 4);
+            return new int[] {x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z};
+        }
+        return null;
+    }
+
+    private void clean(ClientGameTestContext context, TestSingleplayerContext game) {
+        run(game, "kill @e[type=!player]");
+        context.waitTicks(25);
+        run(game, "kill @e[type=!player]");
+        run(game, "fill -45 89 -45 45 89 85 sandmaw:dune_sand");
+        run(game, "fill -12 90 0 12 97 24 air");
+        run(game, "tp @a 0.5 90 0.5 0 0");
+        context.waitTicks(40);
+    }
+
+    private void lookFrom(TestSingleplayerContext game, double x, double y, double z, double tx, double ty, double tz) {
+        double dx = tx - x, dy = ty - (y + 1.62), dz = tz - z;
+        double yaw = Math.toDegrees(Math.atan2(-dx, dz)), pitch = -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        game.getServer().runCommand(String.format(Locale.ROOT, "execute in sandmaw:dunes run tp @a %.2f %.2f %.2f %.1f %.1f",
+                x, y, z, yaw, pitch));
+    }
+
+    /** Stands next to one hitbox, clicks once with the real mouse button and checks the worm felt it. */
+    private void hit(ClientGameTestContext context, TestSingleplayerContext game, int index, boolean front, String name) {
+        var server = game.getServer();
+        context.waitTicks(25);
+        double[] box = context.computeOnClient(mc -> part(mc, index));
+        if (box == null) {
+            check("hit " + name + ": no hitbox", false);
+            return;
+        }
+        double x = box[0] + (front ? 0 : box[3] / 2 + 2), z = box[2] + (front ? box[3] / 2 + 2 : 0);
+        lookFrom(game, x, 90, z, box[0], box[1] + Math.min(box[3] / 2, 1.2), box[2]);
+        context.waitTicks(4);
+        float before = server.computeOnServer(s -> worm(s).getHealth());
+        context.getInput().pressKey(o -> o.keyAttack);
+        context.waitTicks(10);
+        float after = server.computeOnServer(s -> worm(s).getHealth());
+        check("hit " + name + " (" + before + " -> " + after + ")", after < before);
+    }
+
+    private static double[] part(Minecraft mc, int index) {
+        for (Entity e : mc.level.entitiesForRendering())
+            if (e instanceof WormPart p && p.index() == index && p.owner() instanceof SandWorm)
+                return new double[] {p.getX(), p.getY(), p.getZ(), p.getBbWidth()};
+        return null;
+    }
+
+    private static SandWorm worm(MinecraftServer s) {
+        var all = s.getLevel(Sandmaw.DUNES).getEntitiesOfClass(SandWorm.class, player(s).getBoundingBox().inflate(150), w -> w.isAlive());
+        return all.isEmpty() ? null : all.get(0);
     }
 
     private static SandWorm boss(ServerPlayer p) {

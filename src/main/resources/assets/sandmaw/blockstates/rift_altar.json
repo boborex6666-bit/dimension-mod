@@ -1,7 +1,1 @@
-{
- "variants": {
-  "": {
-   "model": "sandmaw:block/rift_altar"
-  }
- }
-}
+{"variants":{"":{"model":"sandmaw:block/rift_altar"}}}

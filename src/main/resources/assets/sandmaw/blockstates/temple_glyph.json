@@ -1,7 +1,1 @@
-{
- "variants": {
-  "": {
-   "model": "sandmaw:block/temple_glyph"
-  }
- }
-}
+{"variants":{"":{"model":"sandmaw:block/temple_glyph"}}}

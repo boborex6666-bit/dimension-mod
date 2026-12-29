@@ -1,6 +1,1 @@
-{
- "parent": "minecraft:item/generated",
- "textures": {
-  "layer0": "sandmaw:item/slate_wormling_pail"
- }
-}
+{"parent":"minecraft:item/generated","textures":{"layer0":"sandmaw:item/slate_wormling_pail"}}

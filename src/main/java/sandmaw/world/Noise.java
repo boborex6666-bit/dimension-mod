@@ -20,13 +20,30 @@ final class Noise {
         return a * (1 - fz) + b * fz;
     }
 
+    static double ramp(double v) {
+        v = Math.max(0, Math.min(1, v));
+        return v * v * (3 - 2 * v);
+    }
+
     static final int SEA = 0, EMBER = 1, BONE = 2, OASIS = 3;
 
+    /** 0 to 1: how much of an oasis this spot is. One is guaranteed near the middle of the world. */
+    static double wet(int x, int z) {
+        double wild = (at(x / 140.0, z / 140.0, 3) - 0.70) / 0.09;
+        double home = (52 - Math.hypot(x - 90, z - 90)) / 18;
+        return ramp(Math.max(wild, home));
+    }
+
+    static double heat(int x, int z) { return at(x / 300.0, z / 300.0, 7) * 0.85 + at(x / 90.0, z / 90.0, 9) * 0.15; }
+
     static int biome(int x, int z) {
-        double wet = at(x / 140.0, z / 140.0, 3);
-        // one oasis is guaranteed near the middle of the world
-        if (wet > 0.76 || Math.hypot(x - 90, z - 90) < 40) return OASIS;
-        double heat = at(x / 320.0, z / 320.0, 7);
-        return heat > 0.62 ? EMBER : heat < 0.36 ? BONE : SEA;
+        if (wet(x, z) > 0.45) return OASIS;
+        double heat = heat(x, z);
+        return heat > 0.60 ? EMBER : heat < 0.39 ? BONE : SEA;
+    }
+
+    /** The biome used for surface blocks, with its borders broken up so they mix. */
+    static int ground(int x, int z) {
+        return biome(x + (int) ((at(x / 7.0, z / 7.0, 41) - 0.5) * 18), z + (int) ((at(x / 7.0, z / 7.0, 43) - 0.5) * 18));
     }
 }

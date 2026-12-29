@@ -1,7 +1,1 @@
-{
- "variants": {
-  "": {
-   "model": "sandmaw:block/dune_stone"
-  }
- }
-}
+{"variants":{"":{"model":"sandmaw:block/dune_stone"}}}

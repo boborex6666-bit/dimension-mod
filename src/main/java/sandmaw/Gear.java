@@ -3,6 +3,8 @@ package sandmaw;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -23,15 +25,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import sandmaw.entity.SandWorm;
 
 public final class Gear {
@@ -83,13 +82,6 @@ public final class Gear {
                 p.displayClientMessage(Component.literal("The altar gives you the Dune Heart."), true);
             }
             return InteractionResult.SUCCESS;
-        }
-    }
-
-    public static final class Tarp extends Block {
-        public Tarp(Properties p) { super(p); }
-        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            return Block.box(0, 0, 0, 16, 2, 16);
         }
     }
 
@@ -175,8 +167,39 @@ public final class Gear {
                 SandWorm worm = type.get().spawn(level, at, EntitySpawnReason.BUCKET);
                 if (worm == null) return InteractionResult.FAIL;
                 worm.setBaby(true);
+                worm.setMeals(context.getItemInHand().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                        .copyTag().getIntOr("Meals", 0));
                 worm.tame(p);
                 p.setItemInHand(context.getHand(), new ItemStack(net.minecraft.world.item.Items.BUCKET));
+            }
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    public static final class Egg extends Item {
+        private final Supplier<EntityType<SandWorm>> type;
+        Egg(Properties p, Supplier<EntityType<SandWorm>> type) { super(p); this.type = type; }
+        @Override public InteractionResult useOn(UseOnContext context) {
+            if (context.getLevel() instanceof ServerLevel level) {
+                BlockPos at = context.getClickedPos().relative(context.getClickedFace());
+                if (type.get().spawn(level, at, EntitySpawnReason.SPAWN_ITEM_USE) == null) return InteractionResult.FAIL;
+                context.getItemInHand().consume(1, context.getPlayer());
+            }
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    /** Tells your nearby worms to wait, or to follow again. */
+    public static final class Whistle extends Item {
+        Whistle(Properties p) { super(p); }
+        @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            if (level instanceof ServerLevel server) {
+                var mine = server.getEntitiesOfClass(SandWorm.class, player.getBoundingBox().inflate(96), w -> w.isOwnedBy(player));
+                mine.forEach(SandWorm::toggleWait);
+                server.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.PLAYERS, 2f, 1.6f);
+                player.displayClientMessage(Component.literal(mine.isEmpty() ? "No worm of yours is close enough."
+                        : "Whistled to " + mine.size() + " worm(s)."), true);
+                player.getCooldowns().addCooldown(player.getItemInHand(hand), 30);
             }
             return InteractionResult.SUCCESS;
         }

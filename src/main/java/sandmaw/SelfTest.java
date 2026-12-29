@@ -33,7 +33,13 @@ final class SelfTest {
                     TagKey.create(Registries.STRUCTURE, Sandmaw.id("temple")), BlockPos.ZERO, 100, false);
             check("temple can be located", structures != null);
             for (String r : new String[] {"thumper", "netherite_thumper", "worm_harness", "worm_tarp", "worm_bait",
-                    "tooth_sword", "tooth_spear", "grandfather_blade", "grandfather_spear", "tremor_compass"})
+                    "tooth_sword", "tooth_spear", "grandfather_blade", "grandfather_spear", "tremor_compass", "worm_whistle",
+                    "tooth_dagger", "tooth_pickaxe", "tooth_axe", "tooth_shovel", "wormhide_hood", "wormhide_coat",
+                    "wormhide_leggings", "wormhide_boots", "nectar_flask", "smooth_dune_stone", "dune_stone", "dune_bricks",
+                    "carved_dune_stone", "dune_pillar", "dune_brick_wall", "ember_stone", "ember_bricks", "bone_bricks",
+                    "palm_planks", "dune_brick_stairs", "dune_brick_slab", "ember_brick_stairs", "ember_brick_slab",
+                    "bone_brick_stairs", "bone_brick_slab", "palm_stairs", "palm_slab", "worm_hide_block", "tarp_pole",
+                    "lure_thumper", "nectar_lantern", "sand_glass", "cooked_worm_meat", "cooked_worm_meat_campfire"})
                 check("recipe " + r, server.getRecipeManager().getRecipes().stream()
                         .anyMatch(x -> x.id().identifier().equals(Sandmaw.id(r))));
         }

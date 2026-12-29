@@ -1,6 +1,1 @@
-{
- "parent": "minecraft:block/cube_all",
- "textures": {
-  "all": "sandmaw:block/palm_log"
- }
-}
+{"parent":"minecraft:block/cube_column","textures":{"end":"sandmaw:block/palm_log_top","side":"sandmaw:block/palm_log"}}

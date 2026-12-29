@@ -9,6 +9,7 @@ import net.minecraft.world.phys.AABB;
 import sandmaw.Sandmaw;
 import sandmaw.entity.Corpse;
 import sandmaw.entity.SandWorm;
+import sandmaw.entity.WormShape;
 
 public class WormRenderer<T extends Mob> extends MobRenderer<T, WormState, WormModel> {
     private final String skin;
@@ -24,10 +25,11 @@ public class WormRenderer<T extends Mob> extends MobRenderer<T, WormState, WormM
         super.extractRenderState(entity, state, partial);
         state.skin = skin;
         state.sink = 0;
-        state.corpse = state.exhausted = state.harness = false;
+        state.corpse = state.resting = state.harness = false;
+        state.wiggle = WormShape.time(entity.level().getGameTime(), partial);
         if (entity instanceof SandWorm worm) {
-            state.sink = worm.isBurrowed() ? 30 : 0;
-            state.exhausted = worm.isExhausted();
+            state.sink = worm.isBurrowed() ? WormShape.SINK : 0;
+            state.resting = worm.isResting();
             state.harness = worm.isHarnessed();
         } else if (entity instanceof Corpse corpse) {
             state.corpse = true;

@@ -1,6 +1,1 @@
-{
- "parent": "minecraft:block/cube_all",
- "textures": {
-  "all": "sandmaw:block/worm_bone"
- }
-}
+{"parent":"minecraft:block/cube_column","textures":{"end":"sandmaw:block/worm_bone_top","side":"sandmaw:block/worm_bone"}}

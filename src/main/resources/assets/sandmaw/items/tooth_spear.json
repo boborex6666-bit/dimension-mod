@@ -1,6 +1,1 @@
-{
- "model": {
-  "type": "minecraft:model",
-  "model": "sandmaw:item/tooth_spear"
- }
-}
+{"model":{"type":"minecraft:model","model":"sandmaw:item/tooth_spear"}}

@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "sandmaw",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Sandmaw",
   "description": "Giant sand worms in a desert dimension. Tame them, ride them, fight the Grandfather.",
   "environment": "*",
   "entrypoints": { "main": ["sandmaw.Sandmaw"], "client": ["sandmaw.client.SandmawClient"] },
+  "mixins": ["sandmaw.mixins.json"],
   "depends": { "fabricloader": ">=0.17", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
 }

@@ -1,7 +1,1 @@
-{
- "replace": false,
- "values": [
-  "sandmaw:tooth_sword",
-  "sandmaw:grandfather_blade"
- ]
-}
+{"replace":false,"values":["sandmaw:tooth_sword","sandmaw:tooth_dagger","sandmaw:grandfather_blade"]}

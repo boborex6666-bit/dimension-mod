@@ -1,6 +1,1 @@
-{
- "parent": "minecraft:block/cube_all",
- "textures": {
-  "all": "sandmaw:block/rift_altar"
- }
-}
+{"parent":"minecraft:block/cube_bottom_top","textures":{"side":"sandmaw:block/rift_altar","top":"sandmaw:block/rift_altar_top","bottom":"sandmaw:block/rift_altar_top"}}

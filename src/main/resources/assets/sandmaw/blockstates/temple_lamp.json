@@ -1,7 +1,1 @@
-{
- "variants": {
-  "": {
-   "model": "sandmaw:block/temple_lamp"
-  }
- }
-}
+{"variants":{"":{"model":"sandmaw:block/temple_lamp"}}}

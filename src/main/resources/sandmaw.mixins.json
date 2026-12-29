@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "sandmaw.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["SectionReachMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

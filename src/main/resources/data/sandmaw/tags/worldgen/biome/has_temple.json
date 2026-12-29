@@ -1,13 +1,1 @@
-{
- "replace": false,
- "values": [
-  "minecraft:desert",
-  "minecraft:badlands",
-  "minecraft:eroded_badlands",
-  "minecraft:wooded_badlands",
-  "minecraft:savanna",
-  "minecraft:savanna_plateau",
-  "minecraft:plains",
-  "minecraft:sunflower_plains"
- ]
-}
+{"replace":false,"values":["minecraft:desert","minecraft:badlands","minecraft:eroded_badlands","minecraft:wooded_badlands","minecraft:savanna","minecraft:savanna_plateau","minecraft:plains","minecraft:sunflower_plains"]}

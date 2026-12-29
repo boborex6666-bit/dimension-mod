@@ -1,13 +1,1 @@
-{
- "type": "minecraft:crafting_shapeless",
- "category": "misc",
- "ingredients": [
-  "minecraft:rotten_flesh",
-  "minecraft:cactus",
-  "minecraft:gold_nugget"
- ],
- "result": {
-  "id": "sandmaw:worm_bait",
-  "count": 2
- }
-}
+{"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["minecraft:rotten_flesh","minecraft:cactus","minecraft:gold_nugget"],"result":{"id":"sandmaw:worm_bait","count":2}}

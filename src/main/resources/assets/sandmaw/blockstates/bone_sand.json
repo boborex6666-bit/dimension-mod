@@ -1,7 +1,1 @@
-{
- "variants": {
-  "": {
-   "model": "sandmaw:block/bone_sand"
-  }
- }
-}
+{"variants":{"":{"model":"sandmaw:block/bone_sand"}}}

@@ -1,6 +1,1 @@
-{
- "model": {
-  "type": "minecraft:model",
-  "model": "sandmaw:item/slate_wormling_pail"
- }
-}
+{"model":{"type":"minecraft:model","model":"sandmaw:item/slate_wormling_pail"}}

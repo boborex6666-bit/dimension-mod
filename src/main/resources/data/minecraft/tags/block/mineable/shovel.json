@@ -1,8 +1,1 @@
-{
- "replace": false,
- "values": [
-  "sandmaw:dune_sand",
-  "sandmaw:ember_sand",
-  "sandmaw:bone_sand"
- ]
-}
+{"replace":false,"values":["sandmaw:dune_sand","sandmaw:ember_sand","sandmaw:bone_sand","sandmaw:cracked_earth"]}

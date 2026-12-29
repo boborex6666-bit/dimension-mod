@@ -1,6 +1,1 @@
-{
- "model": {
-  "type": "minecraft:model",
-  "model": "sandmaw:item/dune_heart"
- }
-}
+{"model":{"type":"minecraft:model","model":"sandmaw:item/dune_heart"}}

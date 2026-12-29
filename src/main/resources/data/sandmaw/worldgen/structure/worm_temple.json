@@ -1,7 +1,1 @@
-{
- "type": "sandmaw:worm_temple",
- "biomes": "#sandmaw:has_temple",
- "spawn_overrides": {},
- "step": "surface_structures",
- "terrain_adaptation": "none"
-}
+{"type":"sandmaw:worm_temple","biomes":"#sandmaw:has_temple","spawn_overrides":{},"step":"surface_structures","terrain_adaptation":"none"}

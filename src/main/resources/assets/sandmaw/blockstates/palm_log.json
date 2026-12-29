@@ -1,7 +1,1 @@
-{
- "variants": {
-  "": {
-   "model": "sandmaw:block/palm_log"
-  }
- }
-}
+{"variants":{"axis=y":{"model":"sandmaw:block/palm_log"},"axis=z":{"model":"sandmaw:block/palm_log_horizontal","x":90},"axis=x":{"model":"sandmaw:block/palm_log_horizontal","x":90,"y":90}}}

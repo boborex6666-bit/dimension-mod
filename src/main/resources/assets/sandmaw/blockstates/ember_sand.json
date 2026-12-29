@@ -1,7 +1,1 @@
-{
- "variants": {
-  "": {
-   "model": "sandmaw:block/ember_sand"
-  }
- }
-}
+{"variants":{"":{"model":"sandmaw:block/ember_sand"}}}
