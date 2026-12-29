@@ -270,16 +270,8 @@ public class Shots implements FabricClientGameTest {
         }
         check("a fighting worm gets winded", tired);
         server.runCommand("gamemode spectator @a");
-        server.runOnServer(s -> {
-            SandWorm worm = worm(s);
-            if (worm == null) return;
-            player(s).teleportTo(worm.getX() + 14, worm.getY() + 6, worm.getZ() + 8);
-        });
-        server.runOnServer(s -> {
-            SandWorm worm = worm(s);
-            ServerPlayer p = player(s);
-            if (worm != null) lookFrom(game, p.getX(), p.getY(), p.getZ(), worm.getX(), worm.getY() + 2, worm.getZ());
-        });
+        double[] w = server.computeOnServer(s -> worm(s) == null ? null : new double[] {worm(s).getX(), worm(s).getY(), worm(s).getZ()});
+        if (w != null) lookFrom(game, w[0] + 16, w[1] + 7, w[2] + 9, w[0], w[1] + 2, w[2]);
         context.waitTicks(40);
         context.takeScreenshot("11_winded");
         context.waitTicks(160);
