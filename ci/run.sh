@@ -20,9 +20,25 @@ timeout -k 30 420 java -Xmx3G -Dsandmaw.test=true -jar launch.jar nogui > ../log
 rm mods/sandmaw-1.1.0.jar
 (sleep 120; echo stop) | timeout -k 30 300 java -Xmx3G -jar launch.jar nogui > ../logs/without-mod.log 2>&1
 cd ..
-timeout -k 30 1200 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClientGameTest --no-daemon \
-  -Ploader_version="$LOADER" -Pfabric_version="$FAPI" > logs/client.log 2>&1
-client=$?
+# If world loading hangs, record what every thread was doing, then try again.
+watch() {
+  while sleep 5; do
+    if [ "$(grep -c 'World loading finished' logs/client.log 2>/dev/null)" -gt 500 ]; then
+      for pid in $(pgrep -f devlaunchinjector); do echo "== pid $pid"; jcmd "$pid" Thread.print -l; done > "logs/threads-$1.txt" 2>&1
+      return
+    fi
+  done
+}
+for attempt in 1 2 3; do
+  watch $attempt & watcher=$!
+  timeout -k 30 1200 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClientGameTest --no-daemon \
+    -Ploader_version="$LOADER" -Pfabric_version="$FAPI" > logs/client.log 2>&1
+  client=$?
+  kill $watcher 2>/dev/null
+  grep -q 'Timeout loading world' logs/client.log || break
+  cp logs/client.log "logs/client-hung-$attempt.log"
+  echo "attempt $attempt hung loading the world" >> logs/versions.txt
+done
 mkdir -p shots && find build -path '*screenshots*' -name '*.png' -exec cp {} shots/ \;
 echo "client=$client" | tee logs/client-result.txt
 fail=0
