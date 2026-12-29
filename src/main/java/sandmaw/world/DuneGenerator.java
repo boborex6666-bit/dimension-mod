@@ -1,5 +1,7 @@
 package sandmaw.world;
 
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.core.Direction;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
@@ -180,14 +182,17 @@ public class DuneGenerator extends ChunkGenerator {
         if (Noise.roll(gx, gz, 85, 4) == 0 || Noise.biome(cx, cz) != Noise.BONE) return;
         int dx = x - cx, dz = z - cz, base = height(cx, cz);
         BlockState bone = Content.WORM_BONE.defaultBlockState();
+        // each bone lies along its own run, so the cut ends rarely show
+        BlockState lengthwise = bone.setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
+        BlockState across = bone.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
         if (dz >= -22 && dz <= 18) {
             int big = 11 - Math.abs(dz + 4) / 5;
-            if (Math.abs(dx) <= 1) out.set(base + big, bone);   // spine
+            if (Math.abs(dx) <= 1) out.set(base + big, lengthwise);   // spine
             int rib = Math.floorMod(dz, 6);
             if (rib <= 1 && Math.abs(dx) <= big && Math.abs(dx) > 1) {
                 int y = (int) Math.round(Math.sqrt(big * big - dx * dx));
                 int below = Math.abs(dx) < big ? (int) Math.round(Math.sqrt(big * big - (Math.abs(dx) + 1) * (Math.abs(dx) + 1))) : -2;
-                for (int k = Math.min(y, below + 1); k <= y; k++) out.set(base + k, bone);
+                for (int k = Math.min(y, below + 1); k <= y; k++) out.set(base + k, Math.abs(dx) < big * 0.7 ? across : bone);
             }
         }
         // the skull, mouth facing south
@@ -198,7 +203,7 @@ public class DuneGenerator extends ChunkGenerator {
             for (int y = 0; y <= high; y++) {
                 boolean shell = y >= high - 1 || skull > 0.62;
                 boolean mouth = sz > 2 && Math.abs(dx) <= 3 && y <= 4;
-                if (shell && !mouth) out.set(base + y, bone);
+                if (shell && !mouth) out.set(base + y, y >= high - 1 ? lengthwise : bone);
                 if (mouth && y == 0 && (dx & 1) == 0 && sz >= 5) out.set(base + y, Content.BONE_SPIKE.defaultBlockState());
             }
         }

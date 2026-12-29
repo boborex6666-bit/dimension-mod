@@ -270,9 +270,12 @@ def blocks():
         return pick(BONE, v)
     save(tile(bone_side), 'block/worm_bone')
     def bone_top(x, y):
+        # pale cut bone with a soft marrow, no hard ring, so rows of them do not look dotted
         r = math.hypot(x - 7.5, y - 7.5)
-        if r < 3.6: return pick([(92, 54, 44), (128, 78, 60), (160, 104, 76)], hsh(x, y, 24))
-        return pick(BONE, 0.85 if r < 5 else 0.6 + (hsh(x, y, 25) - 0.5) * 0.25)
+        v = 0.66 + (vnoise(x / 2.5, y / 2.5, 25, 16) - 0.5) * 0.3
+        if r < 4: v -= 0.22 + (0.18 if hsh(x, y, 24) > 0.7 else 0)
+        if x in (0, 15) or y in (0, 15): v -= 0.12
+        return pick(BONE, v)
     save(tile(bone_top), 'block/worm_bone_top')
     def bark(x, y):
         fy = (y + abs((x % 8) - 4)) % 4

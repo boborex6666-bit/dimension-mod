@@ -8,6 +8,7 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -250,15 +251,21 @@ public class Shots implements FabricClientGameTest {
         // every part of the body can be hit
         run(game, "summon sandmaw:dune_worm 0.5 90 30.5 {NoAI:1b,Rotation:[0f,0f]}");
         context.waitTicks(40);
-        hit(context, game, 0, false, "dune head");
-        hit(context, game, 1, true, "dune jaws");
-        hit(context, game, 6, false, "dune middle");
-        hit(context, game, 11, false, "dune tail");
+        hit(context, game, Content.DUNE_WORM, 0, false, "dune head");
+        hit(context, game, Content.DUNE_WORM, 1, true, "dune jaws");
+        hit(context, game, Content.DUNE_WORM, 6, false, "dune middle");
+        hit(context, game, Content.DUNE_WORM, 11, false, "dune tail");
         clean(context, game);
         run(game, "summon sandmaw:grandfather_worm 0.5 90 40.5 {NoAI:1b,Rotation:[0f,0f]}");
         context.waitTicks(40);
-        hit(context, game, 0, false, "grandfather head");
-        hit(context, game, 7, false, "grandfather middle");
+        hit(context, game, Content.GRANDFATHER, 0, false, "grandfather head");
+        hit(context, game, Content.GRANDFATHER, 7, false, "grandfather middle");
+
+        server.runCommand("gamemode spectator @a");
+        lookFrom(game, 0.5, 96, 68, 0.5, 93, 45);
+        context.waitTicks(40);
+        context.takeScreenshot("10b_mouth");
+        server.runCommand("gamemode survival @a");
 
         // a fighting worm runs out of breath
         clean(context, game);
@@ -266,16 +273,17 @@ public class Shots implements FabricClientGameTest {
         boolean tired = false;
         for (int i = 0; i < 90 && !tired; i++) {
             context.waitTicks(10);
-            tired = server.computeOnServer(s -> worm(s) != null && worm(s).isWinded());
+            tired = server.computeOnServer(s -> worm(s, Content.DUNE_WORM) != null && worm(s, Content.DUNE_WORM).isWinded());
         }
         check("a fighting worm gets winded", tired);
         server.runCommand("gamemode spectator @a");
-        double[] wp = server.computeOnServer(s -> worm(s) == null ? null : new double[] {worm(s).getX(), worm(s).getY(), worm(s).getZ()});
+        double[] wp = server.computeOnServer(s -> worm(s, Content.DUNE_WORM) == null ? null : new double[] {worm(s, Content.DUNE_WORM).getX(),
+                worm(s, Content.DUNE_WORM).getY(), worm(s, Content.DUNE_WORM).getZ()});
         if (wp != null) lookFrom(game, wp[0] + 16, wp[1] + 7, wp[2] + 9, wp[0], wp[1] + 2, wp[2]);
         context.waitTicks(40);
         context.takeScreenshot("11_winded");
         context.waitTicks(160);
-        check("the worm gets its breath back", server.computeOnServer(s -> worm(s) != null && !worm(s).isWinded()));
+        check("the worm gets its breath back", server.computeOnServer(s -> worm(s, Content.DUNE_WORM) != null && !worm(s, Content.DUNE_WORM).isWinded()));
 
         // bait grows a tamed baby; eggs hatch every kind
         server.runCommand("gamemode survival @a");
@@ -412,7 +420,7 @@ public class Shots implements FabricClientGameTest {
                 var key = level.getBiome(new BlockPos(x + d[0], 70, z + d[1])).unwrapKey();
                 inside &= key.isPresent() && key.get().identifier().equals(Sandmaw.id(name));
             }
-            if (!inside) continue;
+            if (!inside || Math.abs(x - 600) < 260 && Math.abs(z - 620) < 260) continue;   // the test platform
             level.getChunk(x >> 4, z >> 4);
             return new int[] {x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z};
         }
@@ -437,10 +445,11 @@ public class Shots implements FabricClientGameTest {
     }
 
     /** Stands next to one hitbox, clicks once with the real mouse button and checks the worm felt it. */
-    private void hit(ClientGameTestContext context, TestSingleplayerContext game, int index, boolean front, String name) {
+    private void hit(ClientGameTestContext context, TestSingleplayerContext game, EntityType<SandWorm> type, int index,
+            boolean front, String name) {
         var server = game.getServer();
         context.waitTicks(25);
-        double[] box = context.computeOnClient(mc -> part(mc, index));
+        double[] box = context.computeOnClient(mc -> part(mc, type, index));
         if (box == null) {
             check("hit " + name + ": no hitbox", false);
             return;
@@ -448,23 +457,26 @@ public class Shots implements FabricClientGameTest {
         double x = box[0] + (front ? 0 : box[3] / 2 + 2), z = box[2] + (front ? box[3] / 2 + 2 : 0);
         lookFrom(game, x, 90, z, box[0], box[1] + Math.min(box[3] / 2, 1.2), box[2]);
         context.waitTicks(4);
-        float before = server.computeOnServer(s -> worm(s).getHealth());
+        float before = server.computeOnServer(s -> worm(s, type).getHealth());
         context.getInput().pressKey(o -> o.keyAttack);
         context.waitTicks(10);
-        float after = server.computeOnServer(s -> worm(s).getHealth());
+        float after = server.computeOnServer(s -> worm(s, type).getHealth());
         check("hit " + name + " (" + before + " -> " + after + ")", after < before);
     }
 
-    private static double[] part(Minecraft mc, int index) {
+    private static double[] part(Minecraft mc, EntityType<SandWorm> type, int index) {
+        WormPart best = null;
         for (Entity e : mc.level.entitiesForRendering())
-            if (e instanceof WormPart p && p.index() == index && p.owner() instanceof SandWorm)
-                return new double[] {p.getX(), p.getY(), p.getZ(), p.getBbWidth()};
-        return null;
+            if (e instanceof WormPart p && p.index() == index && p.owner() instanceof SandWorm w && w.getType() == type
+                    && (best == null || p.distanceTo(mc.player) < best.distanceTo(mc.player))) best = p;
+        return best == null ? null : new double[] {best.getX(), best.getY(), best.getZ(), best.getBbWidth()};
     }
 
-    private static SandWorm worm(MinecraftServer s) {
-        var all = s.getLevel(Sandmaw.DUNES).getEntitiesOfClass(SandWorm.class, player(s).getBoundingBox().inflate(150), w -> w.isAlive());
-        return all.isEmpty() ? null : all.get(0);
+    private static SandWorm worm(MinecraftServer s, EntityType<SandWorm> type) {
+        ServerPlayer p = player(s);
+        return s.getLevel(Sandmaw.DUNES).getEntitiesOfClass(SandWorm.class, p.getBoundingBox().inflate(150),
+                        w -> w.isAlive() && w.getType() == type).stream()
+                .min(java.util.Comparator.comparingDouble(w -> w.distanceToSqr(p))).orElse(null);
     }
 
     private static SandWorm boss(ServerPlayer p) {
