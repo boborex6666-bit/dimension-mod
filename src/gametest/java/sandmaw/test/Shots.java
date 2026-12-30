@@ -421,7 +421,7 @@ public class Shots implements FabricClientGameTest {
                 var key = level.getBiome(new BlockPos(x + d[0], 70, z + d[1])).unwrapKey();
                 inside &= key.isPresent() && key.get().identifier().equals(Sandmaw.id(name));
             }
-            if (!inside || Math.abs(x - 600) < 260 && Math.abs(z - 620) < 260) continue;   // the test platform
+            if (!inside || Math.abs(x - 600) < 260 && Math.abs(z - 620) < 260 || Math.hypot(x, z) < 260) continue;   // the test floors
             level.getChunk(x >> 4, z >> 4);
             return new int[] {x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z};
         }
