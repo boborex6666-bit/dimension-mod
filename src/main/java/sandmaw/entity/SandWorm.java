@@ -45,15 +45,17 @@ import sandmaw.WormBook;
 
 public class SandWorm extends PathfinderMob {
     public enum Kind {
-        DUNE(300, 16, 0.34, 10, 2.5),
-        EMBER(260, 22, 0.42, 8, 2.2),
-        SLATE(450, 18, 0.28, 16, 3.0),
-        GRANDFATHER(1024, 34, 0.40, 20, 6.0);
+        DUNE(180, 11, 0.34, 6, 2.5),
+        EMBER(160, 14, 0.42, 4, 2.2),
+        SLATE(260, 12, 0.28, 10, 3.0),
+        GRANDFATHER(600, 20, 0.40, 10, 6.0);
 
         final double health, damage, speed, armor, scale;
         Kind(double health, double damage, double speed, double armor, double scale) {
             this.health = health; this.damage = damage; this.speed = speed; this.armor = armor; this.scale = scale;
         }
+
+        double toughness() { return name().equals("GRANDFATHER") ? 4 : 2; }
     }
 
     private static final int BABY = 1, BURROWED = 2, TAMED = 4, HARNESS = 8, EXHAUSTED = 16, WINDED = 32;
@@ -67,7 +69,7 @@ public class SandWorm extends PathfinderMob {
     private String owner = "";
     private boolean sitting;
     private int exhaustedFor, burrowFor, burrowRest, leapRest, loveFor, breedRest, age, ability = 100, phase;
-    private boolean leaping;
+    private boolean leaping, sprintHeld;
     private int meals, effort, windedFor, lureFor;
     private BlockPos lure;
     private final WormPart[] parts = new WormPart[WormShape.PARTS];
@@ -89,7 +91,7 @@ public class SandWorm extends PathfinderMob {
                 .add(Attributes.ATTACK_DAMAGE, kind.damage)
                 .add(Attributes.MOVEMENT_SPEED, kind.speed)
                 .add(Attributes.ARMOR, kind.armor)
-                .add(Attributes.ARMOR_TOUGHNESS, kind == Kind.GRANDFATHER ? 12 : 4)
+                .add(Attributes.ARMOR_TOUGHNESS, kind.toughness())
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1)
                 .add(Attributes.STEP_HEIGHT, Math.min(10, 1.5 * kind.scale))
                 .add(Attributes.CAMERA_DISTANCE, 6 * kind.scale)
@@ -157,6 +159,9 @@ public class SandWorm extends PathfinderMob {
         boolean baby = entityData.get(FLAGS) != null && flag(BABY);
         scale.setBaseValue(baby ? 0.4 + 0.12 * meals : kind.scale);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(baby ? 24 : kind.health);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(kind.damage);
+        getAttribute(Attributes.ARMOR).setBaseValue(kind.armor);
+        getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(kind.toughness());
         refreshDimensions();
     }
 
@@ -248,7 +253,7 @@ public class SandWorm extends PathfinderMob {
             say(player, sitting ? "The worm will wait here." : "The worm will follow you.");
         } else if (isHarnessed() && getPassengers().isEmpty()) {
             player.startRiding(this);
-            say(player, "Steer: move keys. Leap: jump. Burrow: sprint. Get off: sneak.");
+            say(player, "Steer: move keys. Leap: jump. Burrow: R or sprint. Get off: sneak.");
         } else {
             say(player, isBaby() ? "Use an empty bucket to carry it." : "It needs a Worm Harness before you can ride.");
         }
@@ -275,13 +280,12 @@ public class SandWorm extends PathfinderMob {
                 || source.typeHolder().is(net.minecraft.world.damagesource.DamageTypes.CACTUS)) return false;
         if (isBurrowed() && source.getEntity() != null) return false;
         if (source.getEntity() != null && getPassengers().contains(source.getEntity())) return false;
-        if (isBoss() && source.is(DamageTypeTags.IS_PROJECTILE)) amount *= 0.4f;
-        if (isBoss()) amount *= 0.5f;
+        if (isBoss() && source.is(DamageTypeTags.IS_PROJECTILE)) amount *= 0.6f;
         if (isWinded()) amount *= 2f;   // the window to strike
         boolean hurt = super.hurtServer(level, source, amount);
         if (hurt && !isTamed() && source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof SandWorm)) {
             setTarget(attacker);
-            if (!isBoss() && !isExhausted() && isAlive() && getHealth() < getMaxHealth() * 0.3f) {
+            if (!isBoss() && !isExhausted() && isAlive() && getHealth() < getMaxHealth() * 0.4f) {
                 setFlag(EXHAUSTED, true);
                 exhaustedFor = 500;
                 setTarget(null);
@@ -343,7 +347,7 @@ public class SandWorm extends PathfinderMob {
                 level.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 3 * getScale(), getZ(), 3, 1.5, 0.2, 1.5, 0.01);
             return;
         }
-        if (!isTamed() && !isBaby() && getTarget() != null && ++effort > (isBoss() ? 360 : 240) && onGround() && !leaping) {
+        if (!isTamed() && !isBaby() && getTarget() != null && ++effort > (isBoss() ? 220 : 160) && onGround() && !leaping) {
             tire(level);
             return;
         }
@@ -362,7 +366,7 @@ public class SandWorm extends PathfinderMob {
     public void tire(ServerLevel level) {
         surface(level);
         effort = 0;
-        windedFor = isBoss() ? 140 : 160;
+        windedFor = 200;
         setFlag(WINDED, true);
         setDeltaMovement(0, getDeltaMovement().y, 0);
         playSound(SoundEvents.RAVAGER_STUNNED, 4f, 0.5f);
@@ -387,7 +391,29 @@ public class SandWorm extends PathfinderMob {
         double z = (Math.cos(r) * forward + Math.sin(r) * side) * speed;
         setDeltaMovement(x, getDeltaMovement().y, z);
         if (in.jump()) leap(level, x * 1.5, z * 1.5);
-        if (in.sprint() && burrowRest == 0 && !isBurrowed()) burrow(level, 100);
+        // sprint works as well as the Burrow key; either way one press dives and the next surfaces
+        if (in.sprint() && !sprintHeld) toggleBurrow(rider);
+        sprintHeld = in.sprint();
+    }
+
+    /** The rider's dive and surface control. */
+    public void toggleBurrow(Player rider) {
+        if (!(level() instanceof ServerLevel level) || getFirstPassenger() != rider) return;
+        if (isBurrowed()) {
+            surface(level);
+            burrowRest = 30;
+        } else if (isResting()) say(rider, "Your worm is too tired to dive.");
+        else if (burrowRest > 0) say(rider, "Your worm is catching its breath...");
+        else if (!nearGround()) say(rider, "Land first, then dive.");
+        else {
+            burrow(level, 600);
+            say(rider, "Diving! Press again to surface.");
+        }
+    }
+
+    /** Dunes are bumpy, so a worm a little way off the ground may still dive. */
+    private boolean nearGround() {
+        return onGround() || !level().noCollision(this, getBoundingBox().move(0, -3, 0));
     }
 
     private void roam(ServerLevel level) {
@@ -421,30 +447,30 @@ public class SandWorm extends PathfinderMob {
         }
         if (!isBaby() && --ability <= 0) fight(level, target);
         if (isBaby()) return;
-        steer(target.position(), isBurrowed() ? 1.8 : 0.75);
+        steer(target.position(), isBurrowed() ? 1.5 : 0.65);
         if (isBurrowed() && distanceTo(target) < 3.5 * getScale()) surface(level);
-        if (tickCount % 20 == 0 && distanceTo(target) < 3 + 1.8 * getScale()) doHurtTarget(level, target);
+        if (tickCount % 30 == 0 && distanceTo(target) < 3 + 1.8 * getScale()) doHurtTarget(level, target);
     }
 
     private void fight(ServerLevel level, LivingEntity target) {
-        ability = isBoss() ? 70 + random.nextInt(40) : 140 + random.nextInt(80);
+        ability = isBoss() ? 120 + random.nextInt(60) : 200 + random.nextInt(100);
         Vec3 to = target.position().subtract(position());
         if (isBoss()) {
             int stage = getHealth() < getMaxHealth() / 3 ? 2 : getHealth() < getMaxHealth() * 2 / 3 ? 1 : 0;
             if (stage > phase) {
                 phase = stage;
                 playSound(SoundEvents.ENDER_DRAGON_GROWL, 8f, 0.6f);
-                for (int i = 0; i < stage; i++) {
+                if (stage == 2) {   // one helper, only for the last third
                     SandWorm child = Content.EMBER_WORM.spawn(level,
-                            blockPosition().offset(i == 0 ? 24 : -24, 1, 0), EntitySpawnReason.MOB_SUMMONED);
+                            blockPosition().offset(24, 1, 0), EntitySpawnReason.MOB_SUMMONED);
                     if (child != null) child.setTarget(target);
                 }
             }
-            if (random.nextInt(3) == 0) {
+            if (random.nextInt(5) == 0) {
                 for (ServerPlayer p : level.players()) {
                     if (distanceTo(p) > 48 || p.isCreative()) continue;
-                    p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60));
-                    p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 1));
+                    p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40));
+                    p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 0));
                 }
                 level.sendParticles(sand(), getX(), getY() + 4, getZ(), 600, 16, 4, 16, 0.5);
                 return;
@@ -500,7 +526,7 @@ public class SandWorm extends PathfinderMob {
     }
 
     public void burrow(ServerLevel level, int ticks) {
-        if (isBurrowed() || !onGround()) return;
+        if (isBurrowed() || !nearGround()) return;
         setBurrowed(true);
         burrowFor = ticks;
         dust(level, 80);
@@ -565,7 +591,7 @@ public class SandWorm extends PathfinderMob {
     }
 
     @Override protected void positionRider(Entity passenger, Entity.MoveFunction move) {
-        double top = (isBurrowed() ? 1.0 : 2.85) * getScale();
+        double top = (isBurrowed() ? 0.2 : 2.85) * getScale();
         move.accept(passenger, getX(), getY() + top, getZ());
     }
 
@@ -591,5 +617,6 @@ public class SandWorm extends PathfinderMob {
         phase = in.getIntOr("Phase", 0);
         exhaustedFor = isExhausted() ? 200 : 0;
         applySize();
+        if (getHealth() > getMaxHealth()) setHealth(getMaxHealth());
     }
 }

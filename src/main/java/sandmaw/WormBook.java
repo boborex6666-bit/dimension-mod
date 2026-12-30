@@ -70,6 +70,13 @@ public final class WormBook {
         if (data(server).remove("worm." + id) != null) save(server);
     }
 
+    /** True once per player and world. */
+    static boolean firstVisit(MinecraftServer server, ServerPlayer p) {
+        if (data(server).putIfAbsent("guide." + p.getStringUUID(), "1") != null) return false;
+        save(server);
+        return true;
+    }
+
     static List<Entry> owned(MinecraftServer server, ServerPlayer p) {
         List<Entry> out = new ArrayList<>();
         for (String key : new TreeSet<>(data(server).stringPropertyNames())) {

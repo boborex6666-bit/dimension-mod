@@ -3,6 +3,9 @@ package sandmaw;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -30,6 +33,11 @@ public class Sandmaw implements ModInitializer {
     @Override
     public void onInitialize() {
         Content.register();
+        PayloadTypeRegistry.playC2S().register(BurrowPayload.TYPE, BurrowPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BurrowPayload.TYPE, (payload, context) -> {
+            if (context.player().getVehicle() instanceof SandWorm worm) worm.toggleBurrow(context.player());
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GuideBook.welcome(handler.getPlayer()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WormBook.forget());
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
     }

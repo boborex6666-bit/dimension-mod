@@ -39,7 +39,7 @@ final class SelfTest {
                     "carved_dune_stone", "dune_pillar", "dune_brick_wall", "ember_stone", "ember_bricks", "bone_bricks",
                     "palm_planks", "dune_brick_stairs", "dune_brick_slab", "ember_brick_stairs", "ember_brick_slab",
                     "bone_brick_stairs", "bone_brick_slab", "palm_stairs", "palm_slab", "worm_hide_block", "tarp_pole",
-                    "lure_thumper", "nectar_lantern", "sand_glass", "cooked_worm_meat", "cooked_worm_meat_campfire"})
+                    "lure_thumper", "guide", "nectar_lantern", "sand_glass", "cooked_worm_meat", "cooked_worm_meat_campfire"})
                 check("recipe " + r, server.getRecipeManager().getRecipes().stream()
                         .anyMatch(x -> x.id().identifier().equals(Sandmaw.id(r))));
         }
@@ -59,7 +59,7 @@ final class SelfTest {
             var corpses = dunes.getEntitiesOfClass(Corpse.class, worm.getBoundingBox().inflate(8), c -> true);
             check("leaves a corpse", !corpses.isEmpty());
             SandWorm boss = Content.GRANDFATHER.spawn(dunes, new BlockPos(40, 100, 40), EntitySpawnReason.EVENT);
-            check("grandfather", boss != null && boss.getMaxHealth() > 1000);
+            check("grandfather", boss != null && boss.getMaxHealth() > 500);
         }
         if (t == 700) {
             LOG("SELFTEST DONE");

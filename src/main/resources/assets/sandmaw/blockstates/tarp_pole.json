@@ -1,1 +1,1 @@
-{"variants":{"":{"model":"sandmaw:block/tarp_pole"}}}
+{"variants":{"cloth=false":{"model":"sandmaw:block/tarp_pole"},"cloth=true":{"model":"sandmaw:block/tarp_pole_cloth"}}}
