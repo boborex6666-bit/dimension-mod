@@ -36,31 +36,11 @@ public class Gallery implements FabricClientGameTest {
             server.runCommand("execute in sandmaw:dunes run tp @a 0 120 0");
             context.waitTicks(200);
 
-            // a dune worm out in the open, late in the day
-            server.runCommand("time set 11300");
-            worm(context, game, "dune_sea", "dune_worm", 15, 5, 13, 1, 3, -5, "01_dune_worm");
-            worm(context, game, "ember_wastes", "ember_worm", 3, 3, 17, 0, 3.5, 4, "02_ember_maw");
+            // worms in clear view
+            server.runCommand("time set 9500");
+            worm(context, game, "dune_sea", "dune_worm", 17, 9, 17, 0, 2, -5, "01_dune_worm");
             server.runCommand("time set 6000");
-            worm(context, game, "bone_flats", "slate_worm", -17, 8, 12, -1, 2, -7, "03_slate_worm");
-            server.runCommand("time set 11800");
-            worm(context, game, "dune_sea", "grandfather_worm", 34, 9, 36, 0, 8, -10, "04_grandfather");
-
-            // the oasis
-            server.runCommand("time set 3000");
-            kill(context, game);
-            run(game, "tp @a 90 82 122 180 22");
-            context.waitTicks(400);
-            shot(context, "05_oasis");
-
-            // a camp with cloth roofs, at dusk
-            server.runCommand("time set 12600");
-            int[] camp = server.computeOnServer(s -> flat(s, "dune_sea", 2, -8, 8));
-            look(game, camp[0] + 10, camp[1] + 5, camp[2] + 12, camp[0], camp[1] + 2, camp[2]);
-            context.waitTicks(300);
-            kill(context, game);
-            server.runOnServer(s -> camp(s.getLevel(Sandmaw.DUNES), camp[0], camp[1], camp[2]));
-            context.waitTicks(200);
-            shot(context, "06_camp");
+            worm(context, game, "ember_wastes", "ember_worm", 6, 5, 20, 0, 3, 2, "02_ember_maw");
 
             // really riding one
             server.runCommand("time set 9000");
@@ -82,13 +62,20 @@ public class Gallery implements FabricClientGameTest {
                 use(p, worm, Items.AIR);
             });
             context.waitTicks(40);
-            context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-            context.getInput().holdKeyFor(o -> o.keyUp, 30);
-            context.waitTicks(5);
+            context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+            context.getInput().holdKeyFor(o -> o.keyUp, 20);
+            context.waitTicks(10);
+            run(game, "tp @p ~ ~ ~ 0 -14");
+            context.waitTicks(10);
             shot(context, "07_riding");
+            run(game, "tp @p ~ ~ ~ 25 -8");
+            context.waitTicks(10);
+            shot(context, "07b_riding_angle");
             context.getInput().holdKey(o -> o.keyUp);
-            context.getInput().holdKeyFor(o -> o.keyJump, 9);
+            context.getInput().holdKey(o -> o.keyJump);
+            context.waitTicks(7);
             shot(context, "08_leap");
+            context.getInput().releaseKey(o -> o.keyJump);
             context.getInput().releaseKey(o -> o.keyUp);
             context.waitTicks(60);
             context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
@@ -96,8 +83,14 @@ public class Gallery implements FabricClientGameTest {
             // everything in the creative tab
             server.runCommand("gamemode creative @a");
             server.runCommand("clear @a");
-            context.runOnClient(mc -> mc.options.hideGui = false);
-            context.waitTicks(100);
+            kill(context, game);
+            context.getInput().resizeWindow(1920, 1080);
+            context.runOnClient(mc -> {
+                mc.options.hideGui = false;
+                mc.options.guiScale().set(4);
+                mc.resizeDisplay();
+            });
+            context.waitTicks(200);
             context.getInput().pressKey(o -> o.keyInventory);
             context.waitTicks(20);
             context.runOnClient(mc -> {
@@ -112,41 +105,7 @@ public class Gallery implements FabricClientGameTest {
                 }
             });
             context.waitTicks(20);
-            shot(context, "09_creative_tab");
-            context.runOnClient(mc -> {
-                mc.setScreen(null);
-                mc.options.hideGui = true;
-            });
-        }
-
-        // the temple in an ordinary world, as a player would come across it
-        try (TestSingleplayerContext game = context.worldBuilder().setUseConsistentSettings(false)
-                .adjustSettings(settings -> settings.setSeed("sandmaw")).create()) {
-            var server = game.getServer();
-            server.runCommand("gamemode spectator @a");
-            server.runCommand("time set 2000");
-            server.runCommand("weather clear 100000");
-            BlockPos found = server.computeOnServer(s -> s.overworld().findNearestMapStructure(
-                    net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE, Sandmaw.id("temple")),
-                    BlockPos.ZERO, 100, false));
-            Sandmaw.LOG.info("GALLERY temple at " + found);
-            run2(game, "tp @a " + found.getX() + " 150 " + (found.getZ() + 90) + " 180 30");
-            context.waitTicks(400);
-            int[] middle = server.computeOnServer(s -> {
-                var chunk = s.overworld().getChunk(found.getX() >> 4, found.getZ() >> 4);
-                for (var start : chunk.getAllStarts().values()) {
-                    if (!start.isValid()) continue;
-                    var box = start.getBoundingBox();
-                    return new int[] {box.getCenter().getX(), box.minY(), box.getCenter().getZ(), box.getXSpan(), box.getYSpan()};
-                }
-                return new int[] {found.getX(), 70, found.getZ(), 64, 30};
-            });
-            Sandmaw.LOG.info("GALLERY temple box " + java.util.Arrays.toString(middle));
-            double reach = middle[3] * 0.75;
-            run2(game, String.format(Locale.ROOT, "tp @a %.1f %.1f %.1f 148 24", middle[0] + reach * 0.62,
-                    middle[1] + middle[4] * 0.6 + reach * 0.45, middle[2] + reach));
-            context.waitTicks(400);
-            shot(context, "10_temple");
+            context.takeScreenshot("09_creative_tab");
         }
     }
 
@@ -185,7 +144,11 @@ public class Gallery implements FabricClientGameTest {
                 high = Math.max(high, h);
             }
             if (high - low > slope) continue;
-            level.getChunk(x >> 4, z >> 4);
+            boolean clear = true;
+            for (int dz = back; dz <= 28; dz += 3) for (int dx = -9; dx <= 24; dx += 3)
+                clear &= level.getChunk((x + dx) >> 4, (z + dz) >> 4) != null
+                        && level.getHeight(Heightmap.Types.MOTION_BLOCKING, x + dx, z + dz) <= high + 3;
+            if (!clear) continue;
             return new int[] {x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z};
         }
         throw new IllegalStateException("no open ground in " + biome);
