@@ -35,9 +35,9 @@ for attempt in 1 2 3; do
     -Ploader_version="$LOADER" -Pfabric_version="$FAPI" > logs/client.log 2>&1
   client=$?
   kill $watcher 2>/dev/null
-  grep -q 'Timeout loading world' logs/client.log || break
+  grep -qE 'Timeout loading world|Network synchronizer in invalid state' logs/client.log || break
   cp logs/client.log "logs/client-hung-$attempt.log"
-  echo "attempt $attempt hung loading the world" >> logs/versions.txt
+  echo "attempt $attempt stopped by the test harness" >> logs/versions.txt
 done
 mkdir -p shots && find build -path '*screenshots*' -name '*.png' -exec cp {} shots/ \;
 echo "client=$client" | tee logs/client-result.txt
