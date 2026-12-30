@@ -72,6 +72,7 @@ public class Shots implements FabricClientGameTest {
             run(game, "summon sandmaw:grandfather_worm 600 110 655 {NoAI:1b,Rotation:[115f,0f]}");
             context.waitTicks(100);
             shot(context, "04_grandfather_and_corpses");
+            run(game, "fill 555 109 565 645 109 685 air");   // so the stage does not show up in later pictures
             server.runCommand("gamemode creative @a");
 
             server.runCommand("clear @a");
@@ -454,9 +455,9 @@ public class Shots implements FabricClientGameTest {
             check("hit " + name + ": no hitbox", false);
             return;
         }
-        double x = box[0] + (front ? 0 : box[3] / 2 + 2), z = box[2] + (front ? box[3] / 2 + 2 : 0);
+        double x = box[0] + (front ? 0 : box[3] / 2 + 1.2), z = box[2] + (front ? box[3] / 2 + 1.2 : 0);
         lookFrom(game, x, 90, z, box[0], box[1] + Math.min(box[3] / 2, 1.2), box[2]);
-        context.waitTicks(4);
+        context.waitTicks(2);
         float before = server.computeOnServer(s -> worm(s, type).getHealth());
         context.getInput().pressKey(o -> o.keyAttack);
         context.waitTicks(10);

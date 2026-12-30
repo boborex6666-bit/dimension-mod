@@ -277,7 +277,7 @@ public class SandWorm extends PathfinderMob {
         if (source.getEntity() != null && getPassengers().contains(source.getEntity())) return false;
         if (isBoss() && source.is(DamageTypeTags.IS_PROJECTILE)) amount *= 0.4f;
         if (isBoss()) amount *= 0.5f;
-        if (isWinded()) amount *= 1.25f;
+        if (isWinded()) amount *= 2f;   // the window to strike
         boolean hurt = super.hurtServer(level, source, amount);
         if (hurt && !isTamed() && source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof SandWorm)) {
             setTarget(attacker);
