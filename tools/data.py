@@ -193,8 +193,12 @@ item_of('worm_tarp', floor)
 named('worm_tarp')
 drop('worm_tarp')
 
-block('tarp_pole', model('tarp_pole', M + 'block/block', {'t': tex('tarp_pole'), 'particle': tex('tarp_pole')},
-                         elements=[plate([6, 0, 6], [10, 16, 10])]))
+post = {'t': tex('tarp_pole'), 'c': tex('worm_tarp'), 'particle': tex('tarp_pole')}
+block('tarp_pole', model('tarp_pole', M + 'block/block', post, elements=[plate([6, 0, 6], [10, 16, 10])]))
+model('tarp_pole_cloth', M + 'block/block', post,
+      elements=[plate([6, 0, 6], [10, 16, 10]), plate([0, 12.5, 0], [16, 14, 16], '#c')])
+put(f'{A}/blockstates/tarp_pole.json', {'variants': {
+    'cloth=false': {'model': S + 'block/tarp_pole'}, 'cloth=true': {'model': S + 'block/tarp_pole_cloth'}}})
 block('lure_thumper', model('lure_thumper', M + 'block/block',
                             {'t': tex('lure_thumper'), 'particle': tex('lure_thumper')},
                             elements=[plate([3, 0, 3], [13, 2, 13]), plate([6, 2, 6], [10, 9, 10]),
@@ -217,6 +221,23 @@ for i in ITEMS:
 lang['item.sandmaw.nectar_bucket'] = 'Azure Nectar Bucket'
 for e in ['dune_worm', 'ember_worm', 'slate_worm', 'grandfather_worm', 'worm_corpse', 'worm_part']:
     lang[f'entity.sandmaw.{e}'] = nice(e)
+PAGES = [
+    "SANDMAW\nField Guide\n\nGiant worms rule the Dunes. These pages tell you how to get there, survive, and make a worm your own.",
+    "GETTING THERE\n\nPut 4 sand around a compass for a Tremor Compass. It finds a Worm Temple. Use the altar inside for the Dune Heart, which takes you there and back.",
+    "THE WORMS\n\nDune: common.\nEmber: fast.\nSlate: tough.\n\nThey sense you from far off. A full Wormhide armour set hides you.",
+    "FIGHTING\n\nWorms tire. A winded worm stops, puffs dust and takes double damage.\n\nIts body stays. Hit it to cut off skin, teeth and meat.",
+    "TAMING\n\nBait: rotten flesh, cactus, gold nugget.\n\nWound a worm until it lies down, then give it bait. A wild baby takes it at once.",
+    "RIDING\n\nUse a Harness on your worm, then use the worm.\n\nMove: steer\nJump: leap\nR or sprint: dive and surface\nSneak: get off",
+    "HARNESS\n\nTop: leather, skin, leather\nMiddle: skin, iron, skin\nBottom: iron, gap, iron",
+    "CALLING\n\n7 iron in an I shape make a Thumper. Use it in the Dunes to call a tamed worm.\n\nSneak-use your worm to make it wait or follow.",
+    "BREEDING\n\nGive blue oasis nectar, in a bucket, to two grown worms of yours.\n\nFive bait grow the baby. While small, an empty bucket carries it home.",
+    "TARPS\n\n3 skin make cloth, 3 sticks make posts. Use cloth on a post to hang it. Use cloth on cloth to roll out more, the way you face. It reaches 6 blocks.",
+    "THE GRANDFATHER\n\n8 netherite ingots around a Thumper. Use it in the Dunes, and be ready. His teeth make the finest weapons.",
+    "Lost this book?\n\nCraft a book with sand to write it again.",
+]
+for n, page in enumerate(PAGES):
+    lang[f'book.sandmaw.{n}'] = page
+lang['key.sandmaw.burrow'] = 'Worm: Dive / Surface'
 put(f'{A}/lang/en_us.json', lang)
 put(f'{A}/equipment/wormhide.json', {'layers': {k: [{'texture': S + 'wormhide'}]
                                                 for k in ('humanoid', 'humanoid_leggings')}})
@@ -250,6 +271,10 @@ def cooked(name, source, output, kind, time, xp, category):
                   'result': {'id': full(output)}, 'experience': xp, 'cookingtime': time})
 
 
+recipe('guide', {'type': M + 'crafting_shapeless', 'category': 'misc', 'ingredients': [M + 'book', M + 'sand'],
+                 'result': {'id': M + 'written_book', 'count': 1, 'components': {M + 'written_book_content': {
+                     'title': 'Sandmaw Guide', 'author': 'A dune wanderer', 'resolved': True,
+                     'pages': [{'translate': f'book.sandmaw.{n}'} for n in range(len(PAGES))]}}}})
 iron, stick = M + 'iron_ingot', M + 'stick'
 shaped('thumper', ['III', ' I ', 'III'], {'I': iron})
 shaped('netherite_thumper', ['NNN', 'NTN', 'NNN'], {'N': M + 'netherite_ingot', 'T': 'thumper'})

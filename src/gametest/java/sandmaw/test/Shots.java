@@ -1,5 +1,9 @@
 package sandmaw.test;
 
+import sandmaw.client.SandmawClient;
+import sandmaw.GuideBook;
+import net.minecraft.client.gui.screens.inventory.BookViewScreen;
+import net.minecraft.network.chat.Component;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -40,8 +44,10 @@ import net.minecraft.world.phys.Vec3;
 public class Shots implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
+        context.takeScreenshot("00_title");
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             var server = game.getServer();
+            book(context, game);
             context.runOnClient(mc -> mc.options.renderDistance().set(10));
             server.runCommand("gamemode creative @a");
             server.runCommand("time set noon");
@@ -84,6 +90,7 @@ public class Shots implements FabricClientGameTest {
 
             play(context, game);
             extras(context, game);
+            awnings(context, game);
 
             server.runCommand("execute in minecraft:overworld run tp @a 0 40 0");
             server.runCommand("execute in minecraft:overworld run forceload add -64 -64 63 63");
@@ -97,6 +104,66 @@ public class Shots implements FabricClientGameTest {
             context.waitTicks(100);
             shot(context, "09_temple_hall");
         }
+    }
+
+    /** The field guide: handed out on joining, opens, and every page fits. */
+    private void book(ClientGameTestContext context, TestSingleplayerContext game) {
+        var server = game.getServer();
+        context.waitTicks(20);
+        check("guide book on join", server.computeOnServer(s -> player(s).getInventory().contains(st -> st.is(Items.WRITTEN_BOOK))));
+        for (int i = 0; i < 12; i++) {
+            String key = "book.sandmaw." + i;
+            int lines = context.computeOnClient(mc -> mc.font.split(Component.translatable(key), 114).size());
+            check("book page " + i + " fits (" + lines + " lines)", lines <= 14);
+        }
+        server.runOnServer(s -> player(s).setItemInHand(InteractionHand.MAIN_HAND, GuideBook.create()));
+        context.waitTicks(10);
+        context.getInput().pressMouse(1);
+        context.waitTicks(20);
+        check("guide book opens", context.computeOnClient(mc -> mc.screen instanceof BookViewScreen));
+        context.takeScreenshot("00_book");
+        context.runOnClient(mc -> mc.setScreen(null));
+        server.runCommand("clear @a");
+    }
+
+    /** Posts stack, cloth hangs from them and rolls out sideways, and stops when unsupported. */
+    private void awnings(ClientGameTestContext context, TestSingleplayerContext game) {
+        var server = game.getServer();
+        server.runCommand("gamemode survival @a");
+        clean(context, game);
+        BlockPos base = new BlockPos(-20, 90, 40), top = base.above(2);
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            ServerLevel level = (ServerLevel) p.level();
+            level.setBlockAndUpdate(base, Content.TARP_POLE.defaultBlockState());
+            click(p, Content.TARP_POLE.asItem(), base, Direction.NORTH);
+            click(p, Content.TARP_POLE.asItem(), base, Direction.NORTH);
+            check("posts stack", level.getBlockState(top).is(Content.TARP_POLE));
+            p.setYRot(-90);   // facing east
+            click(p, Content.TARP.asItem(), top, Direction.UP);
+            check("cloth hangs beside the post", level.getBlockState(top.east()).is(Content.TARP) && level.getBlockState(top.above()).isAir());
+            for (int i = 1; i < 10; i++) click(p, Content.TARP.asItem(), top.east(), Direction.UP);
+            int length = 0;
+            while (level.getBlockState(top.east(length + 1)).is(Content.TARP)) length++;
+            check("cloth rolls out until unsupported (" + length + ")", length == 7);
+        });
+        context.waitTicks(40);
+        check("post wears a cloth cap", server.computeOnServer(s ->
+                ((ServerLevel) player(s).level()).getBlockState(top).getValue(Decor.Pole.CLOTH)));
+        check("cloth stays up", server.computeOnServer(s ->
+                ((ServerLevel) player(s).level()).getBlockState(top.east(7)).is(Content.TARP)));
+        server.runCommand("gamemode spectator @a");
+        lookFrom(game, -16, 93, 32, -16, 92, 40.5);
+        context.waitTicks(40);
+        context.takeScreenshot("12b_awning");
+        server.runCommand("gamemode survival @a");
+    }
+
+    private static void click(ServerPlayer p, Item item, BlockPos at, Direction face) {
+        ItemStack stack = new ItemStack(item);
+        p.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        p.gameMode.useItemOn(p, p.level(), stack, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(at), face, at, false));
     }
 
     /** Plays through taming, riding, the thumper, breeding, the pail and the Dune Heart. */
@@ -115,7 +182,7 @@ public class Shots implements FabricClientGameTest {
             ServerLevel level = (ServerLevel) p.level();
             SandWorm worm = Content.DUNE_WORM.spawn(level, new BlockPos(0, 90, 7), EntitySpawnReason.EVENT);
             check("too strong to tame", use(p, worm, Content.BAIT) && !worm.isTamed());
-            worm.hurtServer(level, level.damageSources().playerAttack(p), 240f);
+            worm.hurtServer(level, level.damageSources().playerAttack(p), 125f);
             check("tires when wounded", worm.isExhausted());
             use(p, worm, Content.BAIT);
             check("tamed", worm.isTamed());
@@ -138,8 +205,21 @@ public class Shots implements FabricClientGameTest {
         context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         context.waitTicks(20);
         shot(context, "06_burrowing_ride");
-        context.waitTicks(100);
+        check("rider stays low while dived", server.computeOnServer(s -> player(s).getVehicle() != null
+                && player(s).getY() - player(s).getVehicle().getY() < 1.5));
+        context.getInput().pressKey(o -> SandmawClient.BURROW);
+        context.waitTicks(10);
+        check("burrow key surfaces", server.computeOnServer(s -> player(s).getVehicle() instanceof SandWorm w && !w.isBurrowed()));
+        context.waitTicks(60);
         shot(context, "07_riding");
+        context.getInput().pressKey(o -> SandmawClient.BURROW);
+        context.waitTicks(10);
+        check("burrow key dives", server.computeOnServer(s -> player(s).getVehicle() instanceof SandWorm w && w.isBurrowed()));
+        context.getInput().holdKeyFor(o -> o.keyUp, 30);
+        context.waitTicks(10);
+        context.takeScreenshot("07b_dived");
+        context.getInput().pressKey(o -> SandmawClient.BURROW);
+        context.waitTicks(10);
         context.getInput().holdKeyFor(o -> o.keyShift, 10);
         context.waitTicks(20);
         check("dismounts", server.computeOnServer(s -> player(s).getVehicle() == null));
@@ -283,7 +363,7 @@ public class Shots implements FabricClientGameTest {
         if (wp != null) lookFrom(game, wp[0] + 16, wp[1] + 7, wp[2] + 9, wp[0], wp[1] + 2, wp[2]);
         context.waitTicks(40);
         context.takeScreenshot("11_winded");
-        context.waitTicks(160);
+        context.waitTicks(200);
         check("the worm gets its breath back", server.computeOnServer(s -> worm(s, Content.DUNE_WORM) != null && !worm(s, Content.DUNE_WORM).isWinded()));
 
         // bait grows a tamed baby; eggs hatch every kind

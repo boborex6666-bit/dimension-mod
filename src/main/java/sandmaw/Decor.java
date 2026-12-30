@@ -3,6 +3,13 @@ package sandmaw;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -46,11 +53,74 @@ public final class Decor {
         }
     }
 
+    /**
+     * A post. Click it with another post to build it taller, or with a tarp to hang cloth from it.
+     * It wraps its top in cloth when a sheet hangs beside it, so canopies have no gaps at the corners.
+     */
     public static final class Pole extends Block {
-        public Pole(Properties p) { super(p); }
-        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            return Block.box(6, 0, 6, 10, 16, 10);
+        public static final BooleanProperty CLOTH = BooleanProperty.create("cloth");
+        private static final VoxelShape POST = Block.box(5, 0, 5, 11, 16, 11);
+        private static final VoxelShape CAPPED = Shapes.or(POST, Block.box(0, 12.5, 0, 16, 14, 16));
+
+        public Pole(Properties p) {
+            super(p);
+            registerDefaultState(defaultBlockState().setValue(CLOTH, false));
         }
+
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(CLOTH);
+        }
+
+        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            return state.getValue(CLOTH) ? CAPPED : POST;
+        }
+
+        private static boolean clothBeside(LevelReader level, BlockPos pos) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockState other = level.getBlockState(pos.relative(d));
+                if (other.getBlock() instanceof Tarp && !other.getValue(Tarp.FLOOR)) return true;
+            }
+            return false;
+        }
+
+        @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+            if (old.getBlock() != this) level.scheduleTick(pos, this, 1);
+        }
+
+        @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                Orientation orientation, boolean moved) {
+            level.scheduleTick(pos, this, 1);
+        }
+
+        @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+            boolean cloth = clothBeside(level, pos);
+            if (cloth != state.getValue(CLOTH)) level.setBlock(pos, state.setValue(CLOTH, cloth), 3);
+        }
+
+        @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                Player player, InteractionHand hand, BlockHitResult hit) {
+            if (stack.is(asItem())) {
+                BlockPos top = pos.above();
+                while (level.getBlockState(top).getBlock() == this) top = top.above();
+                return put(level, top, defaultBlockState(), stack, player);
+            }
+            if (stack.is(Content.TARP.asItem())) {
+                Direction d = hit.getDirection().getAxis().isHorizontal() ? hit.getDirection() : player.getDirection();
+                return Tarp.roll(level, pos, d, stack, player);
+            }
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        }
+    }
+
+    private static InteractionResult put(Level level, BlockPos at, BlockState state, ItemStack stack, Player player) {
+        if (!level.getBlockState(at).canBeReplaced() || !level.getFluidState(at).isEmpty()) return InteractionResult.FAIL;
+        if (!level.isClientSide()) {
+            level.setBlockAndUpdate(at, state);
+            var sound = state.getSoundType();
+            level.playSound(null, at, sound.getPlaceSound(), SoundSource.BLOCKS, 1f, sound.getPitch() * 0.8f);
+            stack.consume(1, player);
+        }
+        return InteractionResult.SUCCESS;
     }
 
     /**
@@ -98,9 +168,32 @@ public final class Decor {
             return !(state.getBlock() instanceof Tarp) && !state.getCollisionShape(level, pos).isEmpty();
         }
 
+        /**
+         * Lays one more piece at the far end of the sheet that starts beside {@code from}, going {@code d}.
+         * Cloth that nothing would hold up is refused rather than dropped.
+         */
+        static InteractionResult roll(Level level, BlockPos from, Direction d, ItemStack stack, Player player) {
+            BlockPos at = from.relative(d);
+            for (int i = 0; i < MAX && level.getBlockState(at).getBlock() instanceof Tarp; i++) at = at.relative(d);
+            Tarp tarp = (Tarp) Content.TARP;
+            if (level.getBlockState(at).canBeReplaced() && tarp.settle(level, at).getValue(REACH) > MAX) {
+                if (player instanceof ServerPlayer p)
+                    p.displayClientMessage(Component.literal("Too far from a post to hold more cloth."), true);
+                return InteractionResult.FAIL;
+            }
+            return put(level, at, tarp.settle(level, at), stack, player);
+        }
+
+        @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                Player player, InteractionHand hand, BlockHitResult hit) {
+            if (!stack.is(asItem())) return super.useItemOn(stack, state, level, pos, player, hand, hit);
+            Direction d = hit.getDirection().getAxis().isHorizontal() ? hit.getDirection() : player.getDirection();
+            return roll(level, pos, d, stack, player);
+        }
+
         private static boolean grounded(LevelReader level, BlockPos pos) {
             BlockState below = level.getBlockState(pos.below());
-            return below.isFaceSturdy(level, pos.below(), Direction.UP);
+            return below.getBlock() instanceof Pole || below.isFaceSturdy(level, pos.below(), Direction.UP);
         }
 
         /** What the sheet should look like here, or REACH 7 if nothing holds it. */
