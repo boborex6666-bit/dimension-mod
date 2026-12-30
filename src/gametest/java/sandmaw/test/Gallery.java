@@ -36,12 +36,6 @@ public class Gallery implements FabricClientGameTest {
             server.runCommand("execute in sandmaw:dunes run tp @a 0 120 0");
             context.waitTicks(200);
 
-            // worms in clear view
-            server.runCommand("time set 9500");
-            worm(context, game, "dune_sea", "dune_worm", 17, 9, 17, 0, 2, -5, "01_dune_worm");
-            server.runCommand("time set 6000");
-            worm(context, game, "ember_wastes", "ember_worm", 6, 5, 20, 0, 3, 2, "02_ember_maw");
-
             // really riding one
             server.runCommand("time set 9000");
             int[] track = server.computeOnServer(s -> flat(s, "dune_sea", 4, -30, 40));
@@ -65,10 +59,10 @@ public class Gallery implements FabricClientGameTest {
             context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
             context.getInput().holdKeyFor(o -> o.keyUp, 20);
             context.waitTicks(10);
-            run(game, "tp @p ~ ~ ~ 0 -14");
+            context.runOnClient(mc -> { mc.player.setYRot(0); mc.player.setXRot(-14); });
             context.waitTicks(10);
             shot(context, "07_riding");
-            run(game, "tp @p ~ ~ ~ 25 -8");
+            context.runOnClient(mc -> { mc.player.setYRot(28); mc.player.setXRot(-10); });
             context.waitTicks(10);
             shot(context, "07b_riding_angle");
             context.getInput().holdKey(o -> o.keyUp);
