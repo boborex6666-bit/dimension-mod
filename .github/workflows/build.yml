@@ -1,7 +1,7 @@
 name: build
 on:
   push:
-    branches: [sandworm-mod]
+    branches: [sandworm-gallery]
 permissions:
   contents: write
 jobs:
@@ -16,14 +16,11 @@ jobs:
         with: { gradle-version: 9.2.1 }
       - run: sudo apt-get update -q && sudo apt-get install -qy xvfb libgl1-mesa-dri
       - run: bash ci/run.sh
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with: { name: sandmaw-jar, path: dist/*.jar }
-      - name: Publish logs and jar to the ci-results-sandworm branch
+      - name: Publish logs and jar to the ci-results-gallery branch
         if: always()
         run: |
           mkdir -p out && cp -r logs dist shots out/ 2>/dev/null || true
-          cd out && git init -q -b ci-results-sandworm
+          cd out && git init -q -b ci-results-gallery
           git config user.name ci && git config user.email ci@users.noreply.github.com
           git add -A && git commit -qm "Results for $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci-results-sandworm
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci-results-gallery
