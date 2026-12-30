@@ -3,7 +3,6 @@ package sandmaw.test;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import java.util.Locale;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
@@ -24,26 +23,67 @@ import sandmaw.entity.SandWorm;
 /** Takes full-size pictures for the mod's project page. Nothing is edited afterwards. */
 @SuppressWarnings("UnstableApiUsage")
 public class Gallery implements FabricClientGameTest {
+    private static final int SMALL_W = 640, SMALL_H = 360;
+
     @Override
     public void runTest(ClientGameTestContext context) {
+        context.getInput().resizeWindow(SMALL_W, SMALL_H);
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             var server = game.getServer();
             context.runOnClient(mc -> {
-                mc.options.renderDistance().set(16);
+                mc.options.renderDistance().set(12);
+                mc.options.fovEffectScale().set(0.0);   // flying must not widen the view
                 mc.options.hideGui = true;
             });
             server.runCommand("gamemode spectator @a");
+            server.runCommand("weather clear 1000000");
             server.runCommand("execute in sandmaw:dunes run tp @a 0 120 0");
             context.waitTicks(200);
 
+            panorama(context, game);
+            creativeTab(context, game);
+            shaders(context, true);
+
+            // the Grandfather, with someone in worm hide for scale
+            int[] at = ground(context, game, "dune_sea", 5, -60, 14, 34, 9, 36, 0, 8, -10);
+            run(game, "summon sandmaw:grandfather_worm " + at[0] + " " + at[1] + " " + at[2] + " {NoAI:1b,Rotation:[0f,0f]}");
+            stand(game, at[0] + 5, at[1], at[2] + 21, 160);
+            snap(context, game, 800, "01_grandfather");
+
+            at = ground(context, game, "dune_sea", 3, -28, 14, 15, 5, 13, 1, 3, -5);
+            run(game, "summon sandmaw:dune_worm " + at[0] + " " + at[1] + " " + at[2] + " {NoAI:1b,Rotation:[0f,0f]}");
+            snap(context, game, 1000, "02_dune_worm");
+
+            at = ground(context, game, "ember_wastes", 3, -28, 14, 3, 3, 17, 0, 3.5, 4);
+            run(game, "summon sandmaw:ember_worm " + at[0] + " " + at[1] + " " + at[2] + " {NoAI:1b,Rotation:[0f,0f]}");
+            snap(context, game, 11600, "03_ember_maw");
+
+            at = ground(context, game, "bone_flats", 3, -28, 14, -17, 8, 12, -1, 2, -7);
+            run(game, "summon sandmaw:slate_worm " + at[0] + " " + at[1] + " " + at[2] + " {NoAI:1b,Rotation:[0f,0f]}");
+            snap(context, game, 10800, "04_slate_worm");
+
+            // the oasis
+            kill(context, game);
+            run(game, "tp @a 90 82 122 180 22");
+            context.waitTicks(200);
+            snap(context, game, 2500, "05_oasis");
+
+            // a camp with cloth roofs, at dusk
+            int[] camp = server.computeOnServer(s -> flat(s, "dune_sea", 2, -8, 8));
+            look(game, camp[0] + 10, camp[1] + 5, camp[2] + 12, camp[0], camp[1] + 2, camp[2]);
+            context.waitTicks(200);
+            kill(context, game);
+            server.runOnServer(s -> camp(s.getLevel(Sandmaw.DUNES), camp[0], camp[1], camp[2]));
+            context.waitTicks(100);
+            snap(context, game, 12400, "06_camp");
+
             // really riding one
-            server.runCommand("time set 9000");
             int[] track = server.computeOnServer(s -> flat(s, "dune_sea", 4, -30, 40));
             run(game, "tp @a " + track[0] + " " + (track[1] + 20) + " " + track[2] + " 0 0");
-            context.waitTicks(300);
+            context.waitTicks(200);
             kill(context, game);
             server.runCommand("gamemode survival @a");
-            server.runCommand("effect give @a resistance 600 4 true");
+            server.runCommand("effect give @a resistance 9999 4 true");
             server.runCommand("attribute @p minecraft:camera_distance base set 15");
             run(game, "tp @a " + track[0] + " " + track[1] + " " + (track[2] - 8) + " 0 18");
             context.waitTicks(60);
@@ -54,67 +94,173 @@ public class Gallery implements FabricClientGameTest {
                 worm.tame(p);
                 use(p, worm, Content.HARNESS);
                 use(p, worm, Items.AIR);
+                p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Content.TOOTH_SPEAR));
             });
             context.waitTicks(40);
-            context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
             context.getInput().holdKeyFor(o -> o.keyUp, 20);
             context.waitTicks(10);
-            context.runOnClient(mc -> { mc.player.setYRot(0); mc.player.setXRot(-14); });
+            context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+            context.runOnClient(mc -> { mc.player.setYRot(28); mc.player.setXRot(-12); });
             context.waitTicks(10);
-            shot(context, "07_riding");
-            context.runOnClient(mc -> { mc.player.setYRot(28); mc.player.setXRot(-10); });
+            snap(context, game, 1500, "07_riding");
+            context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            context.runOnClient(mc -> { mc.player.setYRot(-20); mc.player.setXRot(16); });
             context.waitTicks(10);
-            shot(context, "07b_riding_angle");
-            context.getInput().holdKey(o -> o.keyUp);
-            context.getInput().holdKey(o -> o.keyJump);
-            context.waitTicks(7);
-            shot(context, "08_leap");
-            context.getInput().releaseKey(o -> o.keyJump);
-            context.getInput().releaseKey(o -> o.keyUp);
-            context.waitTicks(60);
+            snap(context, game, 11800, "08_riding_back");
             context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+            shaders(context, false);
+        }
 
-            // everything in the creative tab
-            server.runCommand("gamemode creative @a");
-            server.runCommand("clear @a");
-            kill(context, game);
-            context.getInput().resizeWindow(1920, 1080);
-            context.runOnClient(mc -> {
-                mc.options.hideGui = false;
-                mc.options.guiScale().set(4);
-                mc.resizeDisplay();
-            });
-            context.waitTicks(200);
-            context.getInput().pressKey(o -> o.keyInventory);
-            context.waitTicks(20);
-            context.runOnClient(mc -> {
-                var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(Sandmaw.id("all"));
-                for (var method : mc.screen.getClass().getMethods()) {
-                    if (!method.getName().equals("setSelectedItemGroup")) continue;
-                    try {
-                        method.invoke(mc.screen, tab);
-                    } catch (ReflectiveOperationException e) {
-                        throw new RuntimeException(e);
-                    }
+        // the temple in an ordinary world, as a player would come across it
+        try (TestSingleplayerContext game = context.worldBuilder().setUseConsistentSettings(false)
+                .adjustSettings(settings -> settings.setSeed("sandmaw")).create()) {
+            var server = game.getServer();
+            server.runCommand("gamemode spectator @a");
+            server.runCommand("weather clear 1000000");
+            BlockPos found = server.computeOnServer(s -> s.overworld().findNearestMapStructure(
+                    net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE, Sandmaw.id("temple")),
+                    BlockPos.ZERO, 100, false));
+            run2(game, "tp @a " + found.getX() + " 150 " + (found.getZ() + 90) + " 180 30");
+            context.waitTicks(300);
+            int[] middle = server.computeOnServer(s -> {
+                var chunk = s.overworld().getChunk(found.getX() >> 4, found.getZ() >> 4);
+                for (var start : chunk.getAllStarts().values()) {
+                    if (!start.isValid()) continue;
+                    var box = start.getBoundingBox();
+                    return new int[] {box.getCenter().getX(), box.minY(), box.getCenter().getZ(), box.getXSpan(), box.getYSpan()};
                 }
+                return new int[] {found.getX(), 70, found.getZ(), 64, 30};
             });
-            context.waitTicks(20);
-            context.takeScreenshot("09_creative_tab");
+            double reach = middle[3] * 0.75;
+            run2(game, String.format(Locale.ROOT, "tp @a %.1f %.1f %.1f 148 24", middle[0] + reach * 0.62,
+                    middle[1] + middle[4] * 0.6 + reach * 0.45, middle[2] + reach));
+            context.waitTicks(100);
+            shaders(context, true);
+            server.runCommand("time set 1500");
+            context.getInput().resizeWindow(1920, 1080);
+            context.waitTicks(60);
+            context.takeScreenshot("09_temple");
+            shaders(context, false);
         }
     }
 
-    /** Sets one worm down on open ground (head towards +z) and looks at it from the given offset. */
-    private void worm(ClientGameTestContext context, TestSingleplayerContext game, String biome, String kind,
-            double cx, double cy, double cz, double tx, double ty, double tz, String name) {
+    /** The six faces of the title screen backdrop, in the order the game expects. */
+    private void panorama(ClientGameTestContext context, TestSingleplayerContext game) {
         var server = game.getServer();
-        boolean big = kind.startsWith("grandfather");
-        int[] at = server.computeOnServer(s -> flat(s, biome, big ? 5 : 3, big ? -60 : -28, 14));
-        look(game, at[0] + cx, at[1] + cy, at[2] + cz, at[0] + tx, at[1] + ty, at[2] + tz);
-        context.waitTicks(300);
+        int[] at = server.computeOnServer(s -> flat(s, "dune_sea", 4, -30, 30));
+        run(game, "tp @a " + at[0] + " " + (at[1] + 9) + " " + at[2] + " 0 0");
+        context.waitTicks(400);
         kill(context, game);
-        run(game, "summon sandmaw:" + kind + " " + at[0] + " " + at[1] + " " + at[2] + " {NoAI:1b,Rotation:[0f,0f]}");
-        context.waitTicks(100);
-        shot(context, name);
+        // each worm lies side-on inside one face, so no seam runs through it
+        worm(game, at, "grandfather_worm", 0, 75);
+        worm(game, at, "dune_worm", 90, 45);
+        worm(game, at, "slate_worm", 180, 55);
+        worm(game, at, "ember_worm", 270, 42);
+        server.runCommand("time set 11500");
+        context.waitTicks(60);
+        server.runCommand("tick freeze");
+        context.waitTicks(20);
+        context.getInput().resizeWindow(1024, 1024);
+        context.runOnClient(mc -> mc.options.fov().set(90));
+        float[][] look = {{0, 0}, {90, 0}, {180, 0}, {-90, 0}, {0, -90}, {0, 90}};
+        for (int i = 0; i < 6; i++) {
+            float yaw = look[i][0], pitch = look[i][1];
+            context.runOnClient(mc -> {
+                mc.player.setYRot(yaw);
+                mc.player.setXRot(pitch);
+                mc.player.yRotO = yaw;
+                mc.player.xRotO = pitch;
+            });
+            context.waitTicks(20);
+            context.takeScreenshot("panorama_" + i);
+        }
+        server.runCommand("tick unfreeze");
+        context.runOnClient(mc -> mc.options.fov().set(70));
+        context.getInput().resizeWindow(SMALL_W, SMALL_H);
+    }
+
+    private static void worm(TestSingleplayerContext game, int[] from, String kind, int direction, int distance) {
+        double d = Math.toRadians(direction), r = Math.toRadians(direction + 90);
+        double half = kind.startsWith("grandfather") ? 30 : 13;
+        double x = from[0] - Math.sin(d) * distance - Math.sin(r) * half;
+        double z = from[2] + Math.cos(d) * distance + Math.cos(r) * half;
+        run(game, String.format(Locale.ROOT, "summon sandmaw:%s %.1f %d %.1f {NoAI:1b,Rotation:[%df,0f]}",
+                kind, x, from[1] + 1, z, direction + 90));
+    }
+
+    private void creativeTab(ClientGameTestContext context, TestSingleplayerContext game) {
+        var server = game.getServer();
+        server.runCommand("gamemode creative @a");
+        server.runCommand("clear @a");
+        kill(context, game);
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(mc -> {
+            mc.options.hideGui = false;
+            mc.options.guiScale().set(4);
+            mc.resizeDisplay();
+        });
+        context.waitTicks(40);
+        context.getInput().pressKey(o -> o.keyInventory);
+        context.waitTicks(20);
+        context.runOnClient(mc -> {
+            var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(Sandmaw.id("all"));
+            for (var method : mc.screen.getClass().getMethods()) {
+                if (!method.getName().equals("setSelectedItemGroup")) continue;
+                try {
+                    method.invoke(mc.screen, tab);
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
+        context.waitTicks(20);
+        context.takeScreenshot("10_creative_tab");
+        context.runOnClient(mc -> {
+            mc.setScreen(null);
+            mc.options.hideGui = true;
+        });
+        context.getInput().resizeWindow(SMALL_W, SMALL_H);
+        server.runCommand("gamemode spectator @a");
+    }
+
+    /** Turns the shader pack on or off through Iris's public API. */
+    private static void shaders(ClientGameTestContext context, boolean on) {
+        context.runOnClient(mc -> {
+            var api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            var iris = api.getMethod("getInstance").invoke(null);
+            var config = api.getMethod("getConfig").invoke(iris);
+            Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig")
+                    .getMethod("setShadersEnabledAndApply", boolean.class).invoke(config, on);
+            Sandmaw.LOG.info("GALLERY shaders " + on + ", in use: " + api.getMethod("isShaderPackInUse").invoke(iris));
+        });
+        context.waitTicks(20);
+    }
+
+    /** Finds open ground, flies the camera to the given offset from it and clears it. */
+    private int[] ground(ClientGameTestContext context, TestSingleplayerContext game, String biome, int slope, int back, int front,
+            double cx, double cy, double cz, double tx, double ty, double tz) {
+        int[] at = game.getServer().computeOnServer(s -> flat(s, biome, slope, back, front));
+        look(game, at[0] + cx, at[1] + cy, at[2] + cz, at[0] + tx, at[1] + ty, at[2] + tz);
+        context.waitTicks(150);
+        kill(context, game);
+        return at;
+    }
+
+    private static void stand(TestSingleplayerContext game, int x, int y, int z, int yaw) {
+        run(game, "summon armor_stand " + x + " " + y + " " + z + " {ShowArms:1b,NoBasePlate:1b,Rotation:[" + yaw + "f,0f],"
+                + "Pose:{RightArm:[-50f,0f,0f],LeftArm:[0f,0f,-10f]},equipment:{head:{id:\"sandmaw:wormhide_hood\"},"
+                + "chest:{id:\"sandmaw:wormhide_coat\"},legs:{id:\"sandmaw:wormhide_leggings\"},"
+                + "feet:{id:\"sandmaw:wormhide_boots\"},mainhand:{id:\"sandmaw:tooth_spear\"}}}");
+    }
+
+    /** Full size for long enough that the shader's smoothing settles, then the picture. */
+    private static void snap(ClientGameTestContext context, TestSingleplayerContext game, int time, String name) {
+        game.getServer().runCommand("time set " + time);
+        context.getInput().resizeWindow(1920, 1080);
+        context.waitTicks(40);
+        context.takeScreenshot(name);
+        context.getInput().resizeWindow(SMALL_W, SMALL_H);
+        Sandmaw.LOG.info("GALLERY took " + name);
     }
 
     /** Open ground in a biome: no more than {@code slope} blocks of rise along the stretch from z+back to z+front. */
@@ -205,9 +351,5 @@ public class Gallery implements FabricClientGameTest {
 
     private static void run2(TestSingleplayerContext game, String command) {
         game.getServer().runCommand("execute in minecraft:overworld run " + command);
-    }
-
-    private static void shot(ClientGameTestContext context, String name) {
-        context.takeScreenshot(TestScreenshotOptions.of(name).withSize(1920, 1080));
     }
 }
