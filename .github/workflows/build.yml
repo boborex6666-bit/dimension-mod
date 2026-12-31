@@ -2,6 +2,7 @@ name: build
 on:
   push:
     branches: [sandworm-gallery]
+concurrency: { group: gallery, cancel-in-progress: true }
 permissions:
   contents: write
 jobs:

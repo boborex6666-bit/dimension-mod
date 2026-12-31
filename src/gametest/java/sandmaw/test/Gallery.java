@@ -42,7 +42,6 @@ public class Gallery implements FabricClientGameTest {
 
             panorama(context, game);
             creativeTab(context, game);
-            shaders(context, true);
 
             // the Grandfather, with someone in worm hide for scale
             int[] at = ground(context, game, "dune_sea", 5, -60, 14, 34, 9, 36, 0, 8, -10);
@@ -114,7 +113,6 @@ public class Gallery implements FabricClientGameTest {
             context.getInput().holdKeyFor(o -> o.keyUp, 20);
             snap(context, game, 1800, "08b_dive");
             context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-            shaders(context, false);
         }
 
         // the temple in an ordinary world, as a player would come across it
@@ -140,13 +138,8 @@ public class Gallery implements FabricClientGameTest {
             double reach = middle[3] * 0.75;
             run2(game, String.format(Locale.ROOT, "tp @a %.1f %.1f %.1f 148 24", middle[0] + reach * 0.62,
                     middle[1] + middle[4] * 0.6 + reach * 0.45, middle[2] + reach));
-            context.waitTicks(100);
-            shaders(context, true);
-            server.runCommand("time set 1500");
-            context.getInput().resizeWindow(1920, 1080);
             arrive(context);
-            context.takeScreenshot("09_temple");
-            shaders(context, false);
+            snap(context, game, 1500, "09_temple");
         }
     }
 
@@ -270,7 +263,6 @@ public class Gallery implements FabricClientGameTest {
             context.waitTicks(60);
             attempt(context, "meshes", mc -> mc.levelRenderer.hasRenderedAllSections());
         }
-        Sandmaw.LOG.info("GALLERY sections " + context.computeOnClient(mc -> mc.levelRenderer.getSectionStatistics()));
     }
 
     /** A picture taken a little early beats losing the whole run. */
@@ -303,11 +295,15 @@ public class Gallery implements FabricClientGameTest {
     /** Full size for long enough that the shader's smoothing settles, then the picture. */
     private static void snap(ClientGameTestContext context, TestSingleplayerContext game, int time, String name) {
         game.getServer().runCommand("time set " + time);
+        shaders(context, true);
         context.getInput().resizeWindow(1920, 1080);
-        context.waitTicks(40);
+        context.waitTicks(30);
         attempt(context, name, mc -> mc.levelRenderer.hasRenderedAllSections());
+        context.waitTicks(20);
         context.takeScreenshot(name);
+        Sandmaw.LOG.info("GALLERY sections " + context.computeOnClient(mc -> mc.levelRenderer.getSectionStatistics()));
         context.getInput().resizeWindow(SMALL_W, SMALL_H);
+        shaders(context, false);
         Sandmaw.LOG.info("GALLERY took " + name);
     }
 
