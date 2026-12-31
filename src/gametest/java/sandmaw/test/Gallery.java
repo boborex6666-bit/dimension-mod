@@ -47,7 +47,9 @@ public class Gallery implements FabricClientGameTest {
             // the Grandfather, with someone in worm hide for scale
             int[] at = ground(context, game, "dune_sea", 5, -60, 14, 34, 9, 36, 0, 8, -10);
             run(game, "summon sandmaw:grandfather_worm " + at[0] + " " + at[1] + " " + at[2] + " {NoAI:1b,Rotation:[0f,0f]}");
-            stand(game, at[0] + 5, at[1], at[2] + 21, 160);
+            int sx = at[0] + 20, sz = at[2] + 19;
+            int sy = server.computeOnServer(s -> s.getLevel(Sandmaw.DUNES).getHeight(Heightmap.Types.MOTION_BLOCKING, sx, sz));
+            stand(game, sx, sy, sz, 145);
             snap(context, game, 800, "01_grandfather");
 
             at = ground(context, game, "dune_sea", 3, -28, 14, 15, 5, 13, 1, 3, -5);
@@ -65,22 +67,22 @@ public class Gallery implements FabricClientGameTest {
             // the oasis
             kill(context, game);
             run(game, "tp @a 90 82 122 180 22");
-            context.waitTicks(200);
+            arrive(context);
             snap(context, game, 2500, "05_oasis");
 
             // a camp with cloth roofs, at dusk
             int[] camp = server.computeOnServer(s -> flat(s, "dune_sea", 2, -8, 8));
             look(game, camp[0] + 10, camp[1] + 5, camp[2] + 12, camp[0], camp[1] + 2, camp[2]);
-            context.waitTicks(200);
+            arrive(context);
             kill(context, game);
             server.runOnServer(s -> camp(s.getLevel(Sandmaw.DUNES), camp[0], camp[1], camp[2]));
-            context.waitTicks(100);
+            arrive(context);
             snap(context, game, 12400, "06_camp");
 
             // really riding one
             int[] track = server.computeOnServer(s -> flat(s, "dune_sea", 4, -30, 40));
             run(game, "tp @a " + track[0] + " " + (track[1] + 20) + " " + track[2] + " 0 0");
-            context.waitTicks(200);
+            arrive(context);
             kill(context, game);
             server.runCommand("gamemode survival @a");
             server.runCommand("effect give @a resistance 9999 4 true");
@@ -142,7 +144,7 @@ public class Gallery implements FabricClientGameTest {
             shaders(context, true);
             server.runCommand("time set 1500");
             context.getInput().resizeWindow(1920, 1080);
-            context.waitTicks(60);
+            arrive(context);
             context.takeScreenshot("09_temple");
             shaders(context, false);
         }
@@ -156,12 +158,16 @@ public class Gallery implements FabricClientGameTest {
         context.waitTicks(400);
         kill(context, game);
         // each worm lies side-on inside one face, so no seam runs through it
-        worm(game, at, "grandfather_worm", 0, 75);
+        worm(game, at, "grandfather_worm", 0, 55);
         worm(game, at, "dune_worm", 90, 45);
         worm(game, at, "slate_worm", 180, 55);
         worm(game, at, "ember_worm", 270, 42);
         server.runCommand("time set 11500");
         context.waitTicks(60);
+        context.runOnClient(mc -> {
+            for (var e : mc.level.entitiesForRendering())
+                if (e instanceof SandWorm w) Sandmaw.LOG.info("GALLERY worm " + w.getType() + " " + w.blockPosition() + " from " + mc.player.blockPosition());
+        });
         server.runCommand("tick freeze");
         context.waitTicks(20);
         context.getInput().resizeWindow(1024, 1024);
@@ -251,12 +257,27 @@ public class Gallery implements FabricClientGameTest {
         context.waitTicks(20);
     }
 
+    /** Waits until the terrain around the camera has arrived and been drawn. */
+    private static void arrive(ClientGameTestContext context) {
+        context.waitTicks(60);
+        context.waitFor(mc -> {
+            int x = mc.player.chunkPosition().x, z = mc.player.chunkPosition().z;
+            for (int dx = -8; dx <= 8; dx += 4) for (int dz = -8; dz <= 8; dz += 4)
+                if (!mc.level.getChunkSource().hasChunk(x + dx, z + dz)) return false;
+            return true;
+        }, 3000);
+        for (int i = 0; i < 4; i++) {
+            context.waitTicks(40);
+            context.waitFor(mc -> mc.levelRenderer.hasRenderedAllSections(), 3000);
+        }
+    }
+
     /** Finds open ground, flies the camera to the given offset from it and clears it. */
     private int[] ground(ClientGameTestContext context, TestSingleplayerContext game, String biome, int slope, int back, int front,
             double cx, double cy, double cz, double tx, double ty, double tz) {
         int[] at = game.getServer().computeOnServer(s -> flat(s, biome, slope, back, front));
         look(game, at[0] + cx, at[1] + cy, at[2] + cz, at[0] + tx, at[1] + ty, at[2] + tz);
-        context.waitTicks(150);
+        arrive(context);
         kill(context, game);
         return at;
     }
@@ -273,6 +294,7 @@ public class Gallery implements FabricClientGameTest {
         game.getServer().runCommand("time set " + time);
         context.getInput().resizeWindow(1920, 1080);
         context.waitTicks(40);
+        context.waitFor(mc -> mc.levelRenderer.hasRenderedAllSections(), 3000);
         context.takeScreenshot(name);
         context.getInput().resizeWindow(SMALL_W, SMALL_H);
         Sandmaw.LOG.info("GALLERY took " + name);
