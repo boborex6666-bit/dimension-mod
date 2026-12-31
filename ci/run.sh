@@ -15,6 +15,7 @@ PACK_JSON=$(fetch "$API/project/complementary-reimagined/version" | jq '[.[]|sel
 PACK=$(echo "$PACK_JSON" | jq -r .filename)
 fetch -o /tmp/iris.jar "$(echo "$IRIS_JSON" | jq -r '[.files[]|select(.primary)][0].url')"
 mkdir -p iris-libs && unzip -o -j /tmp/iris.jar 'META-INF/jars/*' -d iris-libs > /dev/null
+rm -f iris-libs/fabric-*   # already provided, and in the wrong names for a dev run
 ls iris-libs | tee logs/iris-libs.txt
 RUN=build/run/clientGameTest
 mkdir -p $RUN/shaderpacks $RUN/config
