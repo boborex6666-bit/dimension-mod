@@ -188,8 +188,14 @@ public class Gallery implements FabricClientGameTest {
         double half = kind.startsWith("grandfather") ? 30 : 13;
         double x = from[0] - Math.sin(d) * distance - Math.sin(r) * half;
         double z = from[2] + Math.cos(d) * distance + Math.cos(r) * half;
+        // on whatever ground is there, or the worm is buried and the game does not draw it
+        int y = game.getServer().computeOnServer(s -> {
+            ServerLevel level = s.getLevel(Sandmaw.DUNES);
+            level.getChunk(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4);
+            return level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
+        });
         run(game, String.format(Locale.ROOT, "summon sandmaw:%s %.1f %d %.1f {NoAI:1b,Rotation:[%df,0f]}",
-                kind, x, from[1] + 1, z, direction + 90));
+                kind, x, Math.max(y, from[1]) + 1, z, direction + 90));
     }
 
     private void creativeTab(ClientGameTestContext context, TestSingleplayerContext game) {
@@ -217,6 +223,7 @@ public class Gallery implements FabricClientGameTest {
                 }
             }
         });
+        context.getInput().setCursorPos(2, 2);
         context.waitTicks(20);
         context.takeScreenshot("10_creative_tab");
         context.runOnClient(mc -> {
