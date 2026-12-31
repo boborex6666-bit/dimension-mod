@@ -41,6 +41,7 @@ public class Gallery implements FabricClientGameTest {
             context.waitTicks(200);
 
             panorama(context, game);
+            if (Boolean.TRUE) return;   // panorama only
             creativeTab(context, game);
 
             // the Grandfather, with someone in worm hide for scale
@@ -151,7 +152,7 @@ public class Gallery implements FabricClientGameTest {
         context.waitTicks(400);
         kill(context, game);
         // each worm lies side-on inside one face, so no seam runs through it
-        worm(game, at, "grandfather_worm", 0, 55);
+        worm(game, at, "grandfather_worm", 0, 62);
         worm(game, at, "dune_worm", 90, 45);
         worm(game, at, "slate_worm", 180, 55);
         worm(game, at, "ember_worm", 270, 42);
@@ -184,17 +185,25 @@ public class Gallery implements FabricClientGameTest {
 
     private static void worm(TestSingleplayerContext game, int[] from, String kind, int direction, int distance) {
         double d = Math.toRadians(direction), r = Math.toRadians(direction + 90);
-        double half = kind.startsWith("grandfather") ? 30 : 13;
+        double half = kind.startsWith("grandfather") ? 6 : 13;
         double x = from[0] - Math.sin(d) * distance - Math.sin(r) * half;
         double z = from[2] + Math.cos(d) * distance + Math.cos(r) * half;
         // on whatever ground is there, or the worm is buried and the game does not draw it
+        // the middle height of the ground under the length of the body, so a single spire does not lift it
         int y = game.getServer().computeOnServer(s -> {
             ServerLevel level = s.getLevel(Sandmaw.DUNES);
-            level.getChunk(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4);
-            return level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
+            int[] heights = new int[9];
+            for (int i = 0; i < heights.length; i++) {
+                int px = (int) Math.floor(x + Math.sin(r) * i * half / 3), pz = (int) Math.floor(z - Math.cos(r) * i * half / 3);
+                level.getChunk(px >> 4, pz >> 4);
+                heights[i] = level.getHeight(Heightmap.Types.MOTION_BLOCKING, px, pz);
+            }
+            java.util.Arrays.sort(heights);
+            Sandmaw.LOG.info("GALLERY ground under " + kind + " " + java.util.Arrays.toString(heights));
+            return heights[4];
         });
         run(game, String.format(Locale.ROOT, "summon sandmaw:%s %.1f %d %.1f {NoAI:1b,Rotation:[%df,0f]}",
-                kind, x, Math.max(y, from[1]) + 1, z, direction + 90));
+                kind, x, y + 1, z, direction + 90));
     }
 
     private void creativeTab(ClientGameTestContext context, TestSingleplayerContext game) {
