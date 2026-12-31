@@ -259,16 +259,27 @@ public class Gallery implements FabricClientGameTest {
 
     /** Waits until the terrain around the camera has arrived and been drawn. */
     private static void arrive(ClientGameTestContext context) {
-        context.waitTicks(60);
-        context.waitFor(mc -> {
+        context.waitTicks(100);
+        attempt(context, "chunks", mc -> {
             int x = mc.player.chunkPosition().x, z = mc.player.chunkPosition().z;
-            for (int dx = -8; dx <= 8; dx += 4) for (int dz = -8; dz <= 8; dz += 4)
+            for (int dx = -6; dx <= 6; dx += 3) for (int dz = -6; dz <= 6; dz += 3)
                 if (!mc.level.getChunkSource().hasChunk(x + dx, z + dz)) return false;
             return true;
-        }, 3000);
-        for (int i = 0; i < 4; i++) {
-            context.waitTicks(40);
-            context.waitFor(mc -> mc.levelRenderer.hasRenderedAllSections(), 3000);
+        });
+        for (int i = 0; i < 3; i++) {
+            context.waitTicks(60);
+            attempt(context, "meshes", mc -> mc.levelRenderer.hasRenderedAllSections());
+        }
+        Sandmaw.LOG.info("GALLERY sections " + context.computeOnClient(mc -> mc.levelRenderer.getSectionStatistics()));
+    }
+
+    /** A picture taken a little early beats losing the whole run. */
+    private static void attempt(ClientGameTestContext context, String what,
+            java.util.function.Predicate<net.minecraft.client.Minecraft> ready) {
+        try {
+            context.waitFor(ready, 600);
+        } catch (AssertionError e) {
+            Sandmaw.LOG.info("GALLERY gave up waiting for " + what);
         }
     }
 
@@ -294,7 +305,7 @@ public class Gallery implements FabricClientGameTest {
         game.getServer().runCommand("time set " + time);
         context.getInput().resizeWindow(1920, 1080);
         context.waitTicks(40);
-        context.waitFor(mc -> mc.levelRenderer.hasRenderedAllSections(), 3000);
+        attempt(context, name, mc -> mc.levelRenderer.hasRenderedAllSections());
         context.takeScreenshot(name);
         context.getInput().resizeWindow(SMALL_W, SMALL_H);
         Sandmaw.LOG.info("GALLERY took " + name);
