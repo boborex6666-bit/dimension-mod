@@ -107,6 +107,10 @@ public class Gallery implements FabricClientGameTest {
             context.runOnClient(mc -> { mc.player.setYRot(-20); mc.player.setXRot(16); });
             context.waitTicks(10);
             snap(context, game, 11800, "08_riding_back");
+            context.runOnClient(mc -> { mc.player.setYRot(0); mc.player.setXRot(30); });
+            context.getInput().pressKey(o -> sandmaw.client.SandmawClient.BURROW);
+            context.getInput().holdKeyFor(o -> o.keyUp, 20);
+            snap(context, game, 1800, "08b_dive");
             context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
             shaders(context, false);
         }
@@ -226,12 +230,16 @@ public class Gallery implements FabricClientGameTest {
     /** Turns the shader pack on or off through Iris's public API. */
     private static void shaders(ClientGameTestContext context, boolean on) {
         context.runOnClient(mc -> {
-            var api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-            var iris = api.getMethod("getInstance").invoke(null);
-            var config = api.getMethod("getConfig").invoke(iris);
-            Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig")
-                    .getMethod("setShadersEnabledAndApply", boolean.class).invoke(config, on);
-            Sandmaw.LOG.info("GALLERY shaders " + on + ", in use: " + api.getMethod("isShaderPackInUse").invoke(iris));
+            try {
+                var api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                var iris = api.getMethod("getInstance").invoke(null);
+                var config = api.getMethod("getConfig").invoke(iris);
+                Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig")
+                        .getMethod("setShadersEnabledAndApply", boolean.class).invoke(config, on);
+                Sandmaw.LOG.info("GALLERY shaders " + on + ", in use: " + api.getMethod("isShaderPackInUse").invoke(iris));
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
         });
         context.waitTicks(20);
     }
