@@ -33,8 +33,7 @@ if (project.hasProperty('iris_version')) {
     dependencies {
         modRuntimeOnly "maven.modrinth:sodium:${sodium_version}"
         modRuntimeOnly "maven.modrinth:iris:${iris_version}"
-        runtimeOnly 'org.antlr:antlr4-runtime:4.13.1'
-        runtimeOnly 'io.github.douira:glsl-transformer:2.0.1'
-        runtimeOnly 'org.anarres:jcpp:1.4.14'
+        // exactly the libraries packed inside the Iris jar (see ci/run.sh)
+        runtimeOnly fileTree(dir: 'iris-libs', include: '*.jar')
     }
 }

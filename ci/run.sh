@@ -13,6 +13,9 @@ SODIUM=$(echo "$IRIS_JSON" | jq -r '[.dependencies[]|select(.project_id=="AANobb
 [ -n "$SODIUM" ] || SODIUM=$(fetch "$API/project/sodium/version?$Q" | jq -r '[.[]|select(.version_type=="release")][0].id')
 PACK_JSON=$(fetch "$API/project/complementary-reimagined/version" | jq '[.[]|select(.date_published<"2026-03-20")][0].files[0]')
 PACK=$(echo "$PACK_JSON" | jq -r .filename)
+fetch -o /tmp/iris.jar "$(echo "$IRIS_JSON" | jq -r '[.files[]|select(.primary)][0].url')"
+mkdir -p iris-libs && unzip -o -j /tmp/iris.jar 'META-INF/jars/*' -d iris-libs > /dev/null
+ls iris-libs | tee logs/iris-libs.txt
 RUN=build/run/clientGameTest
 mkdir -p $RUN/shaderpacks $RUN/config
 fetch -o "$RUN/shaderpacks/$PACK" "$(echo "$PACK_JSON" | jq -r .url)"
