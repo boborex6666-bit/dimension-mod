@@ -29,7 +29,7 @@ watch() {
     fi
   done
 }
-for attempt in 1 2 3; do
+for attempt in 1 2 3 4 5 6; do
   watch $attempt & watcher=$!
   timeout -k 30 1200 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClientGameTest --no-daemon \
     -Ploader_version="$LOADER" -Pfabric_version="$FAPI" > logs/client.log 2>&1

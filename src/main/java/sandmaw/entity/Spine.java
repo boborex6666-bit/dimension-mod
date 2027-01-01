@@ -70,7 +70,10 @@ public final class Spine {
         Vec3 heading = forward.scale(-1);
         for (int i = 1; i < JOINTS; i++) {
             Vec3 old = joint[i];
-            double rest = ground(level, old.x, Math.max(old.y + depth[i], joint[i - 1].y), old.z, scale) + height(i) * px - depth[i];
+            // never pull a chunk in just to lie on it; the joint holds its height there
+            double rest = level.hasChunk(Mth.floor(old.x) >> 4, Mth.floor(old.z) >> 4)
+                    ? ground(level, old.x, Math.max(old.y + depth[i], joint[i - 1].y), old.z, scale) + height(i) * px - depth[i]
+                    : old.y;
             double y = old.y > rest ? Math.max(rest, old.y - 0.45 - 0.1 * scale) : Math.min(rest, old.y + 0.25 * scale + 0.2);
             Vec3 to = new Vec3(old.x, y, old.z).subtract(joint[i - 1]);
             Vec3 dir = to.lengthSqr() < 1.0e-6 ? heading : to.normalize();
