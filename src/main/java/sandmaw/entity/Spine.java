@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Spine {
     public static final int JOINTS = WormShape.SEGMENTS + 1;
-    private static final double MAX_BEND = Math.toRadians(32);
+    private static final double MAX_BEND = Math.toRadians(25);
 
     private final Vec3[] joint = new Vec3[JOINTS];
     private final double[] depth = new double[JOINTS];

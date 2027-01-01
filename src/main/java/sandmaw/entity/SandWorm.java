@@ -563,6 +563,8 @@ public class SandWorm extends PathfinderMob {
     }
 
     public boolean isBreaching() { return breachTime > 0; }
+    /** The ring of sand is showing: it is about to come up. */
+    public boolean isAboutToErupt() { return breachTime > 0 && breachAt != null; }
 
     /** Straight up out of the sand, flinging whatever stands there. */
     private void erupt(ServerLevel level, double x, double z, Player rider) {

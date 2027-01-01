@@ -192,6 +192,7 @@ public class Shots implements FabricClientGameTest {
 
         // the breach: a ring of sand, then up it comes
         server.runCommand("gamemode survival @a");
+        server.runCommand("difficulty normal");   // mobs cannot hurt players on peaceful
         clean(context, game);
         server.runCommand("effect give @a resistance 600 3 true");
         server.runOnServer(s -> {
@@ -204,7 +205,7 @@ public class Shots implements FabricClientGameTest {
         });
         context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         double highest = 0;
-        boolean shaken = false, pictured = false;
+        boolean shaken = false, pictured = false, ringed = false;
         float hurt = 20;
         for (int i = 0; i < 80; i++) {
             context.waitTicks(2);
@@ -212,6 +213,12 @@ public class Shots implements FabricClientGameTest {
             highest = Math.max(highest, y - 90);
             hurt = Math.min(hurt, server.computeOnServer(s -> player(s).getHealth()));
             shaken |= context.computeOnClient(mc -> sandmaw.client.WormEffects.shake() > 0.1f);
+            if (!ringed && server.computeOnServer(s -> worm(s, Content.DUNE_WORM) != null
+                    && worm(s, Content.DUNE_WORM).isAboutToErupt())) {
+                context.waitTicks(8);
+                context.takeScreenshot("22a_ring");
+                ringed = true;
+            }
             if (!pictured && y > 95) {
                 context.takeScreenshot("22_breach");
                 pictured = true;
@@ -220,6 +227,7 @@ public class Shots implements FabricClientGameTest {
         check("the worm bursts out of the sand (" + highest + ")", highest > 5);
         check("standing in the ring hurts (" + hurt + ")", hurt < 20);
         check("the ground shakes", shaken);
+        check("a ring warns first", ringed);
         context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
         server.runCommand("gamemode creative @a");
         clean(context, game);

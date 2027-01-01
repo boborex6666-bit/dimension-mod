@@ -70,6 +70,8 @@ public class WormModel extends EntityModel<WormState> {
             PartDefinition previous = root.addOrReplaceChild("seg" + i, box(u, v, -half, -half, 0, size, size, 16, slim),
                     PartPose.offset(0, 0, -8 + 15 * i));
             previous.addOrReplaceChild("round", box(u, v, -half, -half, 0, size, size, 16, -size * 0.095f), turned());
+            // soft hide inside the joint, so a sharp bend never opens a gap
+            previous.addOrReplaceChild("gusset", box(u, v, -half, -half, -8, size, size, 16, -size * 0.11f), PartPose.ZERO);
             // a raised ring where each segment overlaps the next
             int ru = (i % 5) * 96, rv = 240 + (i / 5) * 52;
             PartDefinition ring = previous.addOrReplaceChild("ring",
