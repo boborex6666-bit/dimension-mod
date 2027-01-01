@@ -7,8 +7,4 @@ public final class WormShape {
 
     public static int size(int segment) { return 38 - segment * 3; }
 
-    /** Turn of one segment relative to the one before it. */
-    public static float bend(float time, int segment) { return (float) Math.sin(time - segment * 0.7f) * 0.09f; }
-
-    public static float time(long gameTime, float partial) { return ((gameTime % 100000) + partial) * 0.07f; }
 }

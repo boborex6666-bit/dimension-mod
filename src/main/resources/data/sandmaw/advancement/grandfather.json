@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"sandmaw:grandfather_tooth"},"title":{"translate":"advancement.sandmaw.grandfather"},"description":{"translate":"advancement.sandmaw.grandfather.desc"},"frame":"challenge"},"criteria":{"done":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"sandmaw:grandfather_tooth"}]}}},"parent":"sandmaw:wake"}

@@ -225,7 +225,7 @@ PAGES = [
     "SANDMAW\nField Guide\n\nGiant worms rule the Dunes. These pages tell you how to get there, survive, and make a worm your own.",
     "GETTING THERE\n\nPut 4 sand around a compass for a Tremor Compass. It finds a Worm Temple. Use the altar inside for the Dune Heart, which takes you there and back.",
     "THE WORMS\n\nDune: common.\nEmber: fast.\nSlate: tough.\n\nThey sense you from far off. A full Wormhide armour set hides you.",
-    "FIGHTING\n\nWorms tire. A winded worm stops, puffs dust and takes double damage.\n\nIts body stays. Hit it to cut off skin, teeth and meat.",
+    "FIGHTING\n\nA ring of jumping sand: a worm is about to burst up. Run.\n\nA winded worm stops and takes double damage.\n\nCut up its body for loot.",
     "TAMING\n\nBait: rotten flesh, cactus, gold nugget.\n\nWound a worm until it lies down, then give it bait. A wild baby takes it at once.",
     "RIDING\n\nUse a Harness on your worm, then use the worm.\n\nMove: steer\nJump: leap\nR or sprint: dive and surface\nSneak: get off",
     "HARNESS\n\nTop: leather, skin, leather\nMiddle: skin, iron, skin\nBottom: iron, gap, iron",
@@ -238,6 +238,52 @@ PAGES = [
 for n, page in enumerate(PAGES):
     lang[f'book.sandmaw.{n}'] = page
 lang['key.sandmaw.burrow'] = 'Worm: Dive / Surface'
+for name, text in {'roar': 'Sand worm roars', 'growl': 'Sand worm growls', 'hurt': 'Sand worm screeches',
+                   'death': 'Sand worm dies', 'bite': 'Sand worm bites', 'dive': 'Sand worm dives',
+                   'slam': 'Sand worm crashes down', 'rumble': 'Something moves under the sand',
+                   'warn': 'The sand heaves', 'gasp': 'Sand worm gasps'}.items():
+    lang[f'subtitles.sandmaw.worm.{name}'] = text
+
+
+def advancement(name, parent, icon, title, description, criterion=None, frame='task', quiet=False):
+    """No criterion means the mod's own code grants it."""
+    display = {'icon': {'id': S + icon}, 'title': {'translate': f'advancement.sandmaw.{name}'},
+               'description': {'translate': f'advancement.sandmaw.{name}.desc'}, 'frame': frame}
+    obj = {'display': display, 'criteria': {'done': criterion or {'trigger': M + 'impossible'}}}
+    if parent:
+        obj['parent'] = S + parent
+    else:
+        display['background'] = S + 'block/dune_bricks'
+    if quiet:
+        display['show_toast'] = display['announce_to_chat'] = False
+    lang[f'advancement.sandmaw.{name}'] = title
+    lang[f'advancement.sandmaw.{name}.desc'] = description
+    put(f'{D}/sandmaw/advancement/{name}.json', obj)
+
+
+def has(*items):
+    return {'trigger': M + 'inventory_changed', 'conditions': {'items': [{'items': S + i} for i in items]}}
+
+
+advancement('root', None, 'dune_worm_spawn_egg', 'Sandmaw', 'Something vast is moving under the sand',
+            {'trigger': M + 'tick'}, quiet=True)
+advancement('compass', 'root', 'tremor_compass', 'Follow the Tremors', 'Craft a Tremor Compass', has('tremor_compass'))
+advancement('dunes', 'compass', 'dune_heart', 'A World of Sand', 'Reach the Dunes',
+            {'trigger': M + 'changed_dimension', 'conditions': {'to': S + 'dunes'}})
+advancement('strike', 'dunes', 'tooth_sword', 'While It Gasps', 'Hit a winded worm')
+advancement('harvest', 'strike', 'worm_skin', 'Nothing Wasted', 'Cut skin from a fallen worm', has('worm_skin'))
+advancement('armour', 'harvest', 'wormhide_hood', 'One With the Sand', 'Gather a full set of Wormhide armour',
+            has('wormhide_hood', 'wormhide_coat', 'wormhide_leggings', 'wormhide_boots'), frame='goal')
+advancement('shade', 'harvest', 'worm_tarp', 'Shade at Last', 'Craft a Worm Tarp', has('worm_tarp'))
+advancement('tame', 'dunes', 'worm_bait', 'Desert Friend', 'Tame a sand worm', frame='goal')
+advancement('ride', 'tame', 'worm_harness', 'Worm Rider', 'Ride a sand worm', frame='goal')
+advancement('thumper', 'tame', 'thumper', 'Calling', 'Craft a Thumper', has('thumper'))
+advancement('breed', 'tame', 'nectar_bucket', 'A New Generation', 'Breed two of your worms')
+advancement('grow', 'breed', 'dune_wormling_pail', 'All Grown Up', 'Raise a baby worm to full size')
+advancement('wake', 'thumper', 'netherite_thumper', 'Wake the Old One', 'Craft a Netherite Thumper',
+            has('netherite_thumper'), frame='goal')
+advancement('grandfather', 'wake', 'grandfather_tooth', 'Grandfather Falls', 'Take a tooth from the Grandfather Worm',
+            has('grandfather_tooth'), frame='challenge')
 put(f'{A}/lang/en_us.json', lang)
 put(f'{A}/equipment/wormhide.json', {'layers': {k: [{'texture': S + 'wormhide'}]
                                                 for k in ('humanoid', 'humanoid_leggings')}})

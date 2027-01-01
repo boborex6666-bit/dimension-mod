@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"sandmaw:thumper"},"title":{"translate":"advancement.sandmaw.thumper"},"description":{"translate":"advancement.sandmaw.thumper.desc"},"frame":"task"},"criteria":{"done":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"sandmaw:thumper"}]}}},"parent":"sandmaw:tame"}

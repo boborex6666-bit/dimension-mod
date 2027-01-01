@@ -91,6 +91,7 @@ public class Shots implements FabricClientGameTest {
             play(context, game);
             extras(context, game);
             awnings(context, game);
+            living(context, game);
 
             server.runCommand("execute in minecraft:overworld run tp @a 0 40 0");
             server.runCommand("execute in minecraft:overworld run forceload add -64 -64 63 63");
@@ -124,6 +125,127 @@ public class Shots implements FabricClientGameTest {
         context.takeScreenshot("00_book");
         context.runOnClient(mc -> mc.setScreen(null));
         server.runCommand("clear @a");
+    }
+
+    /** Bodies bend, drape and dive; the breach; corpses keep their pose; sounds and advancements. */
+    private void living(ClientGameTestContext context, TestSingleplayerContext game) {
+        var server = game.getServer();
+        server.runCommand("gamemode spectator @a");
+        clean(context, game);
+        context.runOnClient(mc -> {
+            for (String n : new String[] {"roar", "growl", "hurt", "death", "bite", "dive", "slam", "rumble", "warn", "gasp"})
+                check("sound " + n, mc.getSoundManager().getSoundEvent(Sandmaw.id("worm." + n)) != null);
+        });
+
+        // lead a sleeping worm round a curve, and it follows itself
+        lookFrom(game, 0, 118, -4, 0, 90, 30);
+        run(game, "summon sandmaw:dune_worm 20.5 90 30.5 {NoAI:1b,Rotation:[0f,0f]}");
+        context.waitTicks(20);
+        for (int step = 1; step <= 60; step++) {
+            double a = Math.toRadians(step * 3);
+            run(game, String.format(Locale.ROOT, "tp @e[type=sandmaw:dune_worm,limit=1] %.2f 90 %.2f %.1f 0",
+                    20.5 * Math.cos(a), 30.5 + 20.5 * Math.sin(a), step * 3f));
+            context.waitTicks(2);
+        }
+        context.waitTicks(30);
+        double bend = server.computeOnServer(s -> bend(worm(s, Content.DUNE_WORM).spine));
+        check("the body curves behind a turning head (" + (int) bend + " degrees)", bend > 45);
+        context.takeScreenshot("19_curve");
+        double seen = context.computeOnClient(mc -> {
+            for (Entity e : mc.level.entitiesForRendering()) if (e instanceof SandWorm w) return bend(w.spine);
+            return 0.0;
+        });
+        check("the client draws the same curve (" + (int) seen + " degrees)", Math.abs(seen - bend) < 25);
+
+        // a corpse keeps the shape
+        run(game, "kill @e[type=sandmaw:dune_worm]");
+        context.waitTicks(40);
+        double dead = server.computeOnServer(s -> {
+            var list = ((ServerLevel) player(s).level()).getEntitiesOfClass(Corpse.class, player(s).getBoundingBox().inflate(120), c -> true);
+            return list.isEmpty() ? -1.0 : bend(list.get(0).spine);
+        });
+        check("the corpse keeps its curve (" + (int) dead + " degrees)", dead > 45);
+        context.takeScreenshot("20_corpse_curve");
+
+        // drapes over a ledge, and dives head first
+        clean(context, game);
+        run(game, "fill -8 90 4 8 93 16 sandmaw:dune_stone");
+        run(game, "summon sandmaw:dune_worm 0.5 90 30.5 {NoAI:1b,Rotation:[0f,0f]}");
+        context.waitTicks(60);
+        double[] heights = server.computeOnServer(s -> {
+            var spine = worm(s, Content.DUNE_WORM).spine;
+            double high = 0, head = spine.at(0, 1).y;
+            for (int i = 0; i < sandmaw.entity.Spine.JOINTS; i++) high = Math.max(high, spine.at(i, 1).y);
+            return new double[] {high - head};
+        });
+        check("the body drapes over a ledge (" + heights[0] + ")", heights[0] > 2.5);
+        lookFrom(game, 26, 101, 20, 0, 93, 14);
+        context.waitTicks(20);
+        context.takeScreenshot("21_ledge");
+        server.runOnServer(s -> worm(s, Content.DUNE_WORM).setBurrowed(true));
+        context.waitTicks(5);
+        check("dives head first", server.computeOnServer(s -> {
+            var spine = worm(s, Content.DUNE_WORM).spine;
+            return spine.depth(0) > spine.depth(8) + 0.5;
+        }));
+        server.runOnServer(s -> worm(s, Content.DUNE_WORM).setBurrowed(false));
+
+        // the breach: a ring of sand, then up it comes
+        server.runCommand("gamemode survival @a");
+        clean(context, game);
+        server.runCommand("effect give @a resistance 600 3 true");
+        server.runOnServer(s -> {
+            ServerPlayer p = player(s);
+            p.setHealth(p.getMaxHealth());
+            SandWorm worm = Content.DUNE_WORM.spawn((ServerLevel) p.level(), new BlockPos(0, 90, 14), EntitySpawnReason.EVENT);
+            worm.setTarget(p);
+            worm.breach((ServerLevel) p.level());
+            check("dives to breach", worm.isBreaching() && worm.isBurrowed());
+        });
+        context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        double highest = 0;
+        boolean shaken = false, pictured = false;
+        float hurt = 20;
+        for (int i = 0; i < 80; i++) {
+            context.waitTicks(2);
+            double y = server.computeOnServer(s -> worm(s, Content.DUNE_WORM) == null ? 0 : worm(s, Content.DUNE_WORM).getY());
+            highest = Math.max(highest, y - 90);
+            hurt = Math.min(hurt, server.computeOnServer(s -> player(s).getHealth()));
+            shaken |= context.computeOnClient(mc -> sandmaw.client.WormEffects.shake() > 0.1f);
+            if (!pictured && y > 95) {
+                context.takeScreenshot("22_breach");
+                pictured = true;
+            }
+        }
+        check("the worm bursts out of the sand (" + highest + ")", highest > 5);
+        check("standing in the ring hurts (" + hurt + ")", hurt < 20);
+        check("the ground shakes", shaken);
+        context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        server.runCommand("gamemode creative @a");
+        clean(context, game);
+
+        check("advancements for taming, riding and breeding", server.computeOnServer(s -> {
+            boolean all = true;
+            for (String name : new String[] {"tame", "ride", "breed", "dunes"}) {
+                var holder = s.getAdvancements().get(Sandmaw.id(name));
+                boolean done = holder != null && player(s).getAdvancements().getOrStartProgress(holder).isDone();
+                if (!done) Sandmaw.LOG.info("advancement not done: " + name);
+                all &= done;
+            }
+            return all;
+        }));
+        context.getInput().pressKey(o -> o.keyAdvancements);
+        context.waitTicks(20);
+        context.takeScreenshot("23_advancements");
+        context.runOnClient(mc -> mc.setScreen(null));
+    }
+
+    /** The angle between the neck and the tail, in degrees. */
+    private static double bend(sandmaw.entity.Spine spine) {
+        Vec3 a = spine.at(1, 1).subtract(spine.at(0, 1)), b = spine.at(10, 1).subtract(spine.at(9, 1));
+        a = new Vec3(a.x, 0, a.z).normalize();
+        b = new Vec3(b.x, 0, b.z).normalize();
+        return Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, a.dot(b)))));
     }
 
     /** Posts stack, cloth hangs from them and rolls out sideways, and stops when unsupported. */

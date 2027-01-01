@@ -23,11 +23,9 @@ public class WormModel extends EntityModel<WormState> {
         head = root.getChild("head");
         harness = head.getChild("harness");
         for (int i = 0; i < 4; i++) jaws[i] = head.getChild("jaw" + i);
-        ModelPart at = root.getChild("seg0");
         for (int i = 0; i < SEGMENTS; i++) {
-            body[i] = at;
-            spines[i] = at.getChild("spines");
-            if (i < SEGMENTS - 1) at = at.getChild("seg" + (i + 1));
+            body[i] = root.getChild("seg" + i);
+            spines[i] = body[i].getChild("spines");
         }
     }
 
@@ -66,12 +64,11 @@ public class WormModel extends EntityModel<WormState> {
             jaw.addOrReplaceChild("hook", box(312, 0, -2, -2, -10, 4, 4, 10, 0),
                     PartPose.offsetAndRotation(inX * 1.5f, inY * 1.5f, -17, -inY * 0.55f, inX * 0.55f, 0));
         }
-        PartDefinition previous = root;
         for (int i = 0; i < SEGMENTS; i++) {
             int size = WormShape.size(i), u = (i % 4) * 112, v = 64 + (i / 4) * 56;
             float half = size / 2f, slim = -size * 0.035f;
-            previous = previous.addOrReplaceChild("seg" + i, box(u, v, -half, -half, 0, size, size, 16, slim),
-                    PartPose.offset(0, 0, i == 0 ? -8 : 15));
+            PartDefinition previous = root.addOrReplaceChild("seg" + i, box(u, v, -half, -half, 0, size, size, 16, slim),
+                    PartPose.offset(0, 0, -8 + 15 * i));
             previous.addOrReplaceChild("round", box(u, v, -half, -half, 0, size, size, 16, -size * 0.095f), turned());
             // a raised ring where each segment overlaps the next
             int ru = (i % 5) * 96, rv = 240 + (i / 5) * 52;
@@ -93,11 +90,18 @@ public class WormModel extends EntityModel<WormState> {
         for (ModelPart spine : spines) spine.visible = s.skin.equals("grandfather");
         float headY = s.corpse || s.resting ? 4 : 2;
         head.y = headY + s.sink;
-        head.xRot = s.corpse || s.resting ? 0 : s.xRot * (float) Math.PI / 720;
-        body[0].y = 4 + s.sink;
-        for (int i = 0; i < SEGMENTS; i++) {
-            body[i].yRot = s.corpse ? 0.08f : WormShape.bend(s.wiggle, i);
-            if (i > 0) body[i].y = 1.5f;
+        head.xRot = s.corpse || s.resting ? 0 : s.pitch;
+        if (s.trail) for (int i = 0; i < SEGMENTS; i++) {
+            float[] j = s.joints;
+            ModelPart part = body[i];
+            part.x = j[i * 3];
+            part.y = j[i * 3 + 1];
+            part.z = j[i * 3 + 2];
+            // point the segment at the next joint
+            float dx = j[i * 3 + 3] - part.x, dy = j[i * 3 + 4] - part.y, dz = j[i * 3 + 5] - part.z;
+            float length = Math.max(0.001f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+            part.yRot = (float) Math.atan2(dx, dz);
+            part.xRot = (float) Math.asin(-dy / length);
         }
         float open = s.corpse ? 0.75f : s.resting ? 0.6f : 0.28f + (float) Math.sin(s.ageInTicks * 0.12f) * 0.18f;
         jaws[0].xRot = -open;

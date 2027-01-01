@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "sandmaw",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "name": "Sandmaw",
   "description": "Giant sand worms in a desert dimension. Tame them, ride them, fight the Grandfather.",
   "environment": "*",

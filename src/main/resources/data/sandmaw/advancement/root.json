@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"sandmaw:dune_worm_spawn_egg"},"title":{"translate":"advancement.sandmaw.root"},"description":{"translate":"advancement.sandmaw.root.desc"},"frame":"task","background":"sandmaw:block/dune_bricks","show_toast":false,"announce_to_chat":false},"criteria":{"done":{"trigger":"minecraft:tick"}}}

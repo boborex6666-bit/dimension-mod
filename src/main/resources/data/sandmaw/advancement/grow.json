@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"sandmaw:dune_wormling_pail"},"title":{"translate":"advancement.sandmaw.grow"},"description":{"translate":"advancement.sandmaw.grow.desc"},"frame":"task"},"criteria":{"done":{"trigger":"minecraft:impossible"}},"parent":"sandmaw:breed"}

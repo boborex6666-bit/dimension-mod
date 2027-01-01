@@ -16,6 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 import sandmaw.Content;
 
 /** One invisible hitbox along a worm. Anything done to it is done to the worm. */
@@ -65,35 +66,31 @@ public class WormPart extends Entity {
 
     /** Sits where the matching piece of the model is drawn (see WormModel). */
     void follow(Entity owner) {
-        boolean dead = owner instanceof Corpse;
-        boolean resting = dead || owner instanceof SandWorm w && w.isResting();
+        boolean resting = owner instanceof Corpse || owner instanceof SandWorm w && w.isResting();
         float scale = owner instanceof Mob m ? m.getScale() : 1;
         double px = scale / 16.0;
         double yaw = Math.toRadians(owner instanceof Mob m ? m.yBodyRot : owner.getYRot());
-        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
-        float headY = resting ? 4 : 2;
+        Spine spine = owner instanceof SandWorm w ? w.spine : owner instanceof Corpse c ? c.spine : null;
         int i = index();
         double x, y, z, width;
         if (i < 2) {
             width = (i == 0 ? 40 : 30) * px;
             double ahead = (i == 0 ? 20 : 42) * px;
-            x = owner.getX() + fx * ahead;
-            z = owner.getZ() + fz * ahead;
-            y = owner.getY() + (24 - headY) * px - width / 2;
+            x = owner.getX() - Math.sin(yaw) * ahead;
+            z = owner.getZ() + Math.cos(yaw) * ahead;
+            y = owner.getY() + (24 - (resting ? 4 : 2)) * px - width / 2;
         } else {
-            float time = WormShape.time(level().getGameTime(), 0);
-            double pivotX = owner.getX() + fx * 8 * px, pivotZ = owner.getZ() + fz * 8 * px, heading = yaw;
-            x = pivotX;
-            z = pivotZ;
-            for (int s = 0; s <= i - 2; s++) {
-                heading += dead ? 0.08 : WormShape.bend(time, s);
-                x = pivotX + Math.sin(heading) * 8 * px;
-                z = pivotZ - Math.cos(heading) * 8 * px;
-                pivotX += Math.sin(heading) * 15 * px;
-                pivotZ -= Math.cos(heading) * 15 * px;
-            }
             width = WormShape.size(i - 2) * px;
-            y = owner.getY() + px;
+            if (spine == null || !spine.ready()) {
+                x = owner.getX();
+                y = owner.getY();
+                z = owner.getZ();
+            } else {
+                Vec3 middle = spine.at(i - 2, 1).add(spine.at(i - 1, 1)).scale(0.5);
+                x = middle.x;
+                y = middle.y - width / 2;
+                z = middle.z;
+            }
         }
         entityData.set(WIDTH, (float) width);
         setPos(x, y, z);

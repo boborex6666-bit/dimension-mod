@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
@@ -53,6 +54,13 @@ public final class Content {
     public static EntityType<SandWorm> DUNE_WORM, EMBER_WORM, SLATE_WORM, GRANDFATHER;
     public static EntityType<Corpse> CORPSE;
     public static EntityType<WormPart> PART;
+
+    public static SoundEvent ROAR, GROWL, HURT, DEATH, BITE, DIVE, SLAM, RUMBLE, WARN, GASP;
+
+    private static SoundEvent sound(String name) {
+        var id = Sandmaw.id("worm." + name);
+        return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
+    }
 
     private static BlockBehaviour.Properties of(float strength, SoundType sound) {
         return BlockBehaviour.Properties.of().strength(strength, strength * 3).sound(sound);
@@ -100,6 +108,16 @@ public final class Content {
     }
 
     static void register() {
+        ROAR = sound("roar");
+        GROWL = sound("growl");
+        HURT = sound("hurt");
+        DEATH = sound("death");
+        BITE = sound("bite");
+        DIVE = sound("dive");
+        SLAM = sound("slam");
+        RUMBLE = sound("rumble");
+        WARN = sound("warn");
+        GASP = sound("gasp");
         DUNE_SAND = cube("dune_sand", 0.5f, SoundType.SAND);
         EMBER_SAND = cube("ember_sand", 0.5f, SoundType.SAND);
         BONE_SAND = cube("bone_sand", 0.6f, SoundType.SAND);

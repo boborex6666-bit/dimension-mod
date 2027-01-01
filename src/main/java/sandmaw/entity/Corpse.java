@@ -26,6 +26,10 @@ import sandmaw.Content;
 public class Corpse extends Mob {
     private static final EntityDataAccessor<Integer> KIND =
             SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> SHAPE =
+            SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.STRING);
+    public final Spine spine = new Spine();
+    private boolean shaped;
     private int cuts = 10;
     private final WormPart[] parts = new WormPart[WormShape.PARTS];
 
@@ -41,12 +45,35 @@ public class Corpse extends Mob {
 
     @Override public void tick() {
         super.tick();
+        if (!shaped) {
+            float[] offsets = decode(entityData.get(SHAPE));
+            if (offsets != null) spine.shape(position(), offsets);
+            shaped = offsets != null || tickCount > 2;
+            if (!shaped) return;
+        }
+        spine.tick(level(), position(), yBodyRot, getScale(), false, false);
         if (isAlive()) WormPart.keep(this, parts);
     }
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(KIND, 0);
+        builder.define(SHAPE, "");
+    }
+
+    /** Takes over the pose of the worm that just died. */
+    void pose(Spine from) {
+        StringBuilder out = new StringBuilder();
+        for (float f : from.offsets(position())) out.append(Math.round(f * 100)).append(' ');
+        entityData.set(SHAPE, out.toString().trim());
+    }
+
+    private static float[] decode(String text) {
+        String[] bits = text.split(" ");
+        if (bits.length != Spine.JOINTS * 2) return null;
+        float[] out = new float[bits.length];
+        for (int i = 0; i < bits.length; i++) out[i] = Integer.parseInt(bits[i]) / 100f;
+        return out;
     }
 
     public SandWorm.Kind kind() { return SandWorm.Kind.values()[entityData.get(KIND)]; }
@@ -97,11 +124,13 @@ public class Corpse extends Mob {
         super.addAdditionalSaveData(out);
         out.putInt("Kind", entityData.get(KIND));
         out.putInt("Cuts", cuts);
+        out.putString("Shape", entityData.get(SHAPE));
     }
 
     @Override protected void readAdditionalSaveData(ValueInput in) {
         super.readAdditionalSaveData(in);
         setup(SandWorm.Kind.values()[in.getIntOr("Kind", 0)]);
         cuts = in.getIntOr("Cuts", 10);
+        entityData.set(SHAPE, in.getStringOr("Shape", ""));
     }
 }

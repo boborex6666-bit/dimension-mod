@@ -1,0 +1,109 @@
+{
+ "worm.roar": {
+  "subtitle": "subtitles.sandmaw.worm.roar",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/roar1"
+   },
+   {
+    "name": "sandmaw:worm/roar2"
+   }
+  ]
+ },
+ "worm.growl": {
+  "subtitle": "subtitles.sandmaw.worm.growl",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/growl1"
+   },
+   {
+    "name": "sandmaw:worm/growl2"
+   },
+   {
+    "name": "sandmaw:worm/growl3"
+   }
+  ]
+ },
+ "worm.hurt": {
+  "subtitle": "subtitles.sandmaw.worm.hurt",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/hurt1"
+   },
+   {
+    "name": "sandmaw:worm/hurt2"
+   }
+  ]
+ },
+ "worm.death": {
+  "subtitle": "subtitles.sandmaw.worm.death",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/death1"
+   }
+  ]
+ },
+ "worm.bite": {
+  "subtitle": "subtitles.sandmaw.worm.bite",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/bite1"
+   },
+   {
+    "name": "sandmaw:worm/bite2"
+   }
+  ]
+ },
+ "worm.dive": {
+  "subtitle": "subtitles.sandmaw.worm.dive",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/dive1"
+   },
+   {
+    "name": "sandmaw:worm/dive2"
+   }
+  ]
+ },
+ "worm.slam": {
+  "subtitle": "subtitles.sandmaw.worm.slam",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/slam1"
+   },
+   {
+    "name": "sandmaw:worm/slam2"
+   }
+  ]
+ },
+ "worm.rumble": {
+  "subtitle": "subtitles.sandmaw.worm.rumble",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/rumble1"
+   },
+   {
+    "name": "sandmaw:worm/rumble2"
+   },
+   {
+    "name": "sandmaw:worm/rumble3"
+   }
+  ]
+ },
+ "worm.warn": {
+  "subtitle": "subtitles.sandmaw.worm.warn",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/warn1"
+   }
+  ]
+ },
+ "worm.gasp": {
+  "subtitle": "subtitles.sandmaw.worm.gasp",
+  "sounds": [
+   {
+    "name": "sandmaw:worm/gasp1"
+   }
+  ]
+ }
+}

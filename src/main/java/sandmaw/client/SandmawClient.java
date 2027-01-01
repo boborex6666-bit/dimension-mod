@@ -29,6 +29,7 @@ public class SandmawClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         KeyBindingHelper.registerKeyBinding(BURROW);
+        ClientTickEvents.END_CLIENT_TICK.register(WormEffects::tick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (BURROW.consumeClick()) {
                 if (mc.player != null && mc.player.getVehicle() instanceof SandWorm) ClientPlayNetworking.send(new BurrowPayload());

@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"sandmaw:dune_heart"},"title":{"translate":"advancement.sandmaw.dunes"},"description":{"translate":"advancement.sandmaw.dunes.desc"},"frame":"task"},"criteria":{"done":{"trigger":"minecraft:changed_dimension","conditions":{"to":"sandmaw:dunes"}}},"parent":"sandmaw:compass"}

@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"sandmaw:worm_skin"},"title":{"translate":"advancement.sandmaw.harvest"},"description":{"translate":"advancement.sandmaw.harvest.desc"},"frame":"task"},"criteria":{"done":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"sandmaw:worm_skin"}]}}},"parent":"sandmaw:strike"}

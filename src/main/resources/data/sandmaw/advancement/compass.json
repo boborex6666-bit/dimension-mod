@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"sandmaw:tremor_compass"},"title":{"translate":"advancement.sandmaw.compass"},"description":{"translate":"advancement.sandmaw.compass.desc"},"frame":"task"},"criteria":{"done":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"sandmaw:tremor_compass"}]}}},"parent":"sandmaw:root"}

@@ -1,0 +1,1 @@
+{"display":{"icon":{"id":"sandmaw:netherite_thumper"},"title":{"translate":"advancement.sandmaw.wake"},"description":{"translate":"advancement.sandmaw.wake.desc"},"frame":"goal"},"criteria":{"done":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"sandmaw:netherite_thumper"}]}}},"parent":"sandmaw:thumper"}

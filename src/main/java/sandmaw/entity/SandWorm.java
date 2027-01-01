@@ -40,6 +40,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import sandmaw.Content;
+import sandmaw.Goals;
 import sandmaw.Sandmaw;
 import sandmaw.WormBook;
 
@@ -73,6 +74,9 @@ public class SandWorm extends PathfinderMob {
     private int meals, effort, windedFor, lureFor;
     private BlockPos lure;
     private final WormPart[] parts = new WormPart[WormShape.PARTS];
+    public final Spine spine = new Spine();
+    private int breachTime, warnTime;
+    private Vec3 breachAt;
 
     public SandWorm(EntityType<? extends SandWorm> type, Level level, Kind kind) {
         super(type, level);
@@ -141,6 +145,7 @@ public class SandWorm extends PathfinderMob {
 
     @Override public void tick() {
         super.tick();
+        spine.tick(level(), position(), yBodyRot, getScale(), isBurrowed(), isAlive() && !isResting());
         if (isAlive()) WormPart.keep(this, parts);
     }
 
@@ -174,6 +179,7 @@ public class SandWorm extends PathfinderMob {
         setHealth(getMaxHealth());
         bar.removeAllPlayers();
         record();
+        Goals.grant(player, "tame");
     }
 
     public void restore(WormBook.Entry e) {
@@ -192,6 +198,17 @@ public class SandWorm extends PathfinderMob {
     }
 
     @Override protected void registerGoals() {}
+
+    private void play(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+        playSound(sound, volume, pitch * (isBaby() ? 1.6f : 1));
+    }
+
+    @Override protected net.minecraft.sounds.SoundEvent getAmbientSound() { return isResting() || isBurrowed() ? null : Content.GROWL; }
+    @Override protected net.minecraft.sounds.SoundEvent getHurtSound(DamageSource source) { return Content.HURT; }
+    @Override protected net.minecraft.sounds.SoundEvent getDeathSound() { return Content.DEATH; }
+    @Override public int getAmbientSoundInterval() { return 240; }
+    @Override protected float getSoundVolume() { return isBaby() ? 0.8f : 3f; }
+    @Override public float getVoicePitch() { return isBaby() ? 1.6f : isBoss() ? 0.7f : 1; }
 
     @Override public boolean removeWhenFarAway(double distance) { return false; }
 
@@ -252,7 +269,7 @@ public class SandWorm extends PathfinderMob {
             sitting = !sitting;
             say(player, sitting ? "The worm will wait here." : "The worm will follow you.");
         } else if (isHarnessed() && getPassengers().isEmpty()) {
-            player.startRiding(this);
+            if (player.startRiding(this)) Goals.grant(player, "ride");
             say(player, "Steer: move keys. Leap: jump. Burrow: R or sprint. Get off: sneak.");
         } else {
             say(player, isBaby() ? "Use an empty bucket to carry it." : "It needs a Worm Harness before you can ride.");
@@ -265,8 +282,9 @@ public class SandWorm extends PathfinderMob {
         age = 0;
         setBaby(false);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 2, getZ(), 60, 3, 2, 3, 0);
-        playSound(SoundEvents.RAVAGER_ROAR, 3f, 1.1f);
+        play(Content.ROAR, 3f, 1.15f);
         record();
+        if (!owner.isEmpty()) Goals.grant(level.getPlayerByUUID(UUID.fromString(owner)), "grow");
     }
 
     private static void say(Player player, String text) { player.displayClientMessage(Component.literal(text), true); }
@@ -283,6 +301,7 @@ public class SandWorm extends PathfinderMob {
         if (isBoss() && source.is(DamageTypeTags.IS_PROJECTILE)) amount *= 0.6f;
         if (isWinded()) amount *= 2f;   // the window to strike
         boolean hurt = super.hurtServer(level, source, amount);
+        if (hurt && isWinded() && source.getEntity() instanceof Player striker) Goals.grant(striker, "strike");
         if (hurt && !isTamed() && source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof SandWorm)) {
             setTarget(attacker);
             if (!isBoss() && !isExhausted() && isAlive() && getHealth() < getMaxHealth() * 0.4f) {
@@ -303,8 +322,11 @@ public class SandWorm extends PathfinderMob {
         if (!isBaby()) {
             Corpse corpse = Content.CORPSE.create(level, EntitySpawnReason.CONVERSION);
             if (corpse != null) {
-                corpse.snapTo(getX(), getY(), getZ(), getYRot(), 0);
+                corpse.snapTo(getX(), getY(), getZ(), yBodyRot, 0);
+                corpse.setYBodyRot(yBodyRot);
+                corpse.setYHeadRot(yBodyRot);
                 corpse.setup(kind);
+                corpse.pose(spine);
                 level.addFreshEntity(corpse);
                 discard();
             }
@@ -356,6 +378,7 @@ public class SandWorm extends PathfinderMob {
 
         if (getFirstPassenger() instanceof ServerPlayer rider) ridden(level, rider);
         else roam(level);
+        if (isBurrowed() && spine.stir() > 0.05 && tickCount % 16 == 0) play(Content.RUMBLE, 2.5f, 1);
 
         if (leaping && onGround() && getDeltaMovement().y <= 0) land(level);
         if (isBurrowed()) dust(level, 6);
@@ -369,7 +392,8 @@ public class SandWorm extends PathfinderMob {
         windedFor = 200;
         setFlag(WINDED, true);
         setDeltaMovement(0, getDeltaMovement().y, 0);
-        playSound(SoundEvents.RAVAGER_STUNNED, 4f, 0.5f);
+        breachTime = 0;
+        play(Content.GASP, 4f, isBoss() ? 0.75f : 1);
         for (ServerPlayer p : level.players())
             if (distanceTo(p) < 80) p.displayClientMessage(Component.literal("The worm is winded - strike now!"), true);
     }
@@ -390,7 +414,10 @@ public class SandWorm extends PathfinderMob {
         double x = (-Math.sin(r) * forward + Math.cos(r) * side) * speed;
         double z = (Math.cos(r) * forward + Math.sin(r) * side) * speed;
         setDeltaMovement(x, getDeltaMovement().y, z);
-        if (in.jump()) leap(level, x * 1.5, z * 1.5);
+        if (in.jump()) {
+            if (isBurrowed() && leapRest == 0 && onGround()) erupt(level, x * 1.5, z * 1.5, rider);
+            else leap(level, x * 1.5, z * 1.5);
+        }
         // sprint works as well as the Burrow key; either way one press dives and the next surfaces
         if (in.sprint() && !sprintHeld) toggleBurrow(rider);
         sprintHeld = in.sprint();
@@ -438,6 +465,7 @@ public class SandWorm extends PathfinderMob {
             return;
         }
         if (target == null) {
+            breachTime = warnTime = 0;
             // slow wandering circles
             if (!isNoAi() && (tickCount / 160 + getId()) % 3 != 0) {
                 face(getYRot() + (float) Math.sin((tickCount + getId() * 37) * 0.02) * 2.5f);
@@ -445,11 +473,18 @@ public class SandWorm extends PathfinderMob {
             }
             return;
         }
+        if (!isBaby() && breachTime > 0) {
+            stalk(level, target);
+            return;
+        }
         if (!isBaby() && --ability <= 0) fight(level, target);
-        if (isBaby()) return;
+        if (isBaby() || breachTime > 0) return;
         steer(target.position(), isBurrowed() ? 1.5 : 0.65);
         if (isBurrowed() && distanceTo(target) < 3.5 * getScale()) surface(level);
-        if (tickCount % 30 == 0 && distanceTo(target) < 3 + 1.8 * getScale()) doHurtTarget(level, target);
+        if (tickCount % 30 == 0 && distanceTo(target) < 3 + 1.8 * getScale()) {
+            play(Content.BITE, 2.5f, isBoss() ? 0.7f : 1);
+            doHurtTarget(level, target);
+        }
     }
 
     private void fight(ServerLevel level, LivingEntity target) {
@@ -459,7 +494,7 @@ public class SandWorm extends PathfinderMob {
             int stage = getHealth() < getMaxHealth() / 3 ? 2 : getHealth() < getMaxHealth() * 2 / 3 ? 1 : 0;
             if (stage > phase) {
                 phase = stage;
-                playSound(SoundEvents.ENDER_DRAGON_GROWL, 8f, 0.6f);
+                play(Content.ROAR, 8f, 0.6f);
                 if (stage == 2) {   // one helper, only for the last third
                     SandWorm child = Content.EMBER_WORM.spawn(level,
                             blockPosition().offset(24, 1, 0), EntitySpawnReason.MOB_SUMMONED);
@@ -476,11 +511,74 @@ public class SandWorm extends PathfinderMob {
                 return;
             }
         }
-        if (random.nextBoolean() && to.horizontalDistance() > 8) burrow(level, 40);
+        if (random.nextBoolean() && to.horizontalDistance() > 5 && nearGround()) breach(level);
         else {
             Vec3 dir = new Vec3(to.x, 0, to.z).normalize();
             double reach = Math.min(1.4, to.horizontalDistance() * 0.08);
             leap(level, dir.x * reach, dir.z * reach);
+        }
+    }
+
+    /** Dives after the target, then bursts up out of the sand. */
+    public void breach(ServerLevel level) {
+        surface(level);
+        burrow(level, 200);
+        if (!isBurrowed()) return;
+        breachTime = 100;
+        warnTime = 0;
+        breachAt = null;
+    }
+
+    private void stalk(ServerLevel level, LivingEntity target) {
+        breachTime--;
+        double ring = 1.6 * getScale();
+        if (breachAt == null) {
+            steer(target.position(), 1.6);
+            // close enough (or out of patience): mark the spot, which can still be escaped
+            if (distanceTo(target) < 2.5 * getScale() || breachTime <= 30) {
+                breachAt = target.position();
+                warnTime = 24;
+                breachTime = Math.max(breachTime, 30);
+                level.playSound(null, breachAt.x, breachAt.y, breachAt.z, Content.WARN, SoundSource.HOSTILE, 4f, 1f);
+            }
+        } else {
+            if (Math.hypot(breachAt.x - getX(), breachAt.z - getZ()) > 1) steer(breachAt, 1.8);
+            else setDeltaMovement(0, getDeltaMovement().y, 0);
+            for (int i = 0; i < 20; i++) {
+                double a = i * Math.PI / 10 + warnTime * 0.2;
+                level.sendParticles(sand(), breachAt.x + Math.cos(a) * ring, breachAt.y + 0.2,
+                        breachAt.z + Math.sin(a) * ring, 3, 0.2, 0.3, 0.2, 0.1);
+            }
+            if (--warnTime <= 0) {
+                if (Math.hypot(breachAt.x - getX(), breachAt.z - getZ()) < 2 + getScale()) erupt(level, 0, 0, null);
+                else surface(level);
+                breachTime = 0;
+                breachAt = null;
+            }
+        }
+        if (breachTime == 0) {
+            surface(level);
+            breachAt = null;
+        }
+    }
+
+    public boolean isBreaching() { return breachTime > 0; }
+
+    /** Straight up out of the sand, flinging whatever stands there. */
+    private void erupt(ServerLevel level, double x, double z, Player rider) {
+        surface(level);
+        leapRest = 60;
+        leaping = true;
+        setDeltaMovement(x, isBoss() ? 1.7 : 1.35, z);
+        hurtMarked = true;
+        dust(level, 250);
+        play(Content.ROAR, 4f, isBoss() ? 0.7f : 1);
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
+                getBoundingBox().inflate(1.2 * getScale(), 2, 1.2 * getScale()), this::isPrey)) {
+            if (e == rider) continue;
+            e.hurtServer(level, damageSources().mobAttack(this), (float) kind.damage);
+            e.push(0, 1.0, 0);
+            e.hurtMarked = true;
         }
     }
 
@@ -511,14 +609,14 @@ public class SandWorm extends PathfinderMob {
         setDeltaMovement(x, isBoss() ? 1.4 : 1.1, z);
         hurtMarked = true;
         dust(level, 80);
-        playSound(SoundEvents.RAVAGER_ROAR, 3f, isBoss() ? 0.4f : 0.7f);
+        play(Content.ROAR, 3f, isBoss() ? 0.7f : 1);
     }
 
     private void land(ServerLevel level) {
         if (leapRest > 52) return;
         leaping = false;
         dust(level, 150);
-        playSound(SoundEvents.GENERIC_EXPLODE.value(), 2f, 0.6f);
+        play(Content.SLAM, 3f, isBoss() ? 0.7f : 1);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(3 * getScale()), this::isPrey)) {
             e.hurtServer(level, damageSources().mobAttack(this), (float) kind.damage);
             e.knockback(1.6, getX() - e.getX(), getZ() - e.getZ());
@@ -530,7 +628,7 @@ public class SandWorm extends PathfinderMob {
         setBurrowed(true);
         burrowFor = ticks;
         dust(level, 80);
-        playSound(SoundEvents.SAND_BREAK, 4f, 0.5f);
+        play(Content.DIVE, 3f, 1);
     }
 
     private void surface(ServerLevel level) {
@@ -567,7 +665,7 @@ public class SandWorm extends PathfinderMob {
                 level.sendParticles(ParticleTypes.POOF, e.getX(), e.getY() + 0.5, e.getZ(), 10, 0.3, 0.3, 0.3, 0.02);
                 e.discard();
                 heal(4);
-                playSound(SoundEvents.GENERIC_EAT.value(), 2f, 0.5f);
+                play(Content.BITE, 2f, 1);
             }
         }
     }
@@ -585,6 +683,7 @@ public class SandWorm extends PathfinderMob {
                 baby.setBaby(true);
                 baby.tame(master);
                 hearts(level);
+                Goals.grant(master, "breed");
             }
             return;
         }
